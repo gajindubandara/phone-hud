@@ -1,7 +1,7 @@
 # Installs (or updates) the HUD agent for this Windows user (SETUP §4). Run from the unzipped folder:
 #   right-click > Run with PowerShell,  or  powershell -ExecutionPolicy Bypass -File install-agent.ps1
 # Copies HUD\ to %LOCALAPPDATA%\HUD\app, adds two firewall rules for Private networks (one admin prompt), puts a
-# shortcut in the Startup folder and starts HUD.exe. Settings, layout and paired phones (%APPDATA%\HUD) are kept.
+# shortcut in the Startup folder and the Start menu, and starts HUD.exe. Settings, layout and paired phones (%APPDATA%\HUD) are kept.
 $ErrorActionPreference = 'Stop'
 function Stop-AdbFrom($folder) {
     # HUD's adb starts an adb server that runs from HUD's folder and keeps its files in use: stop it.
@@ -35,13 +35,14 @@ $p = Start-Process powershell -Verb RunAs -Wait -PassThru -WindowStyle Hidden `
     -ArgumentList '-NoProfile', '-ExecutionPolicy', 'Bypass', '-Command', $rules
 if ($p.ExitCode -ne 0) { Write-Warning 'The firewall rules were not added: phones can still connect by USB.' }
 
-# 3. Start with Windows.
-$startup = [Environment]::GetFolderPath('Startup')
-$sh = (New-Object -ComObject WScript.Shell).CreateShortcut((Join-Path $startup 'HUD.lnk'))
-$sh.TargetPath = $exe
-$sh.WorkingDirectory = $dest
-$sh.Description = 'HUD agent'
-$sh.Save()
+# 3. Start with Windows, and a Start menu entry (so Windows search finds HUD).
+foreach ($folder in [Environment]::GetFolderPath('Startup'), [Environment]::GetFolderPath('Programs')) {
+    $sh = (New-Object -ComObject WScript.Shell).CreateShortcut((Join-Path $folder 'HUD.lnk'))
+    $sh.TargetPath = $exe
+    $sh.WorkingDirectory = $dest
+    $sh.Description = 'HUD: desk panel agent for the phone'
+    $sh.Save()
+}
 
 # 4. Start it now.
 Start-Process $exe -WorkingDirectory $dest

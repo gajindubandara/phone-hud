@@ -124,7 +124,7 @@ HUD-<version>.zip
       `%LOCALAPPDATA%\HUD\app`
    2. adds the firewall rules for Private networks, TCP 47801 and UDP 47802, for `HUD.exe` only (one admin prompt;
       declined → phones can still use USB)
-   3. puts a `HUD` shortcut in the Startup folder
+   3. puts a `HUD` shortcut in the Startup folder and the Start menu (so Windows search finds it)
    4. starts `HUD.exe`; the tray icon appears
 3. Pair the phone (CONNECTION §5).
 

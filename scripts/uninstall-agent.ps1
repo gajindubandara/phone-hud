@@ -1,4 +1,4 @@
-# Removes the HUD agent for this Windows user (SETUP §4): stops it, removes the Startup shortcut, the firewall rules
+# Removes the HUD agent for this Windows user (SETUP §4): stops it, removes the Startup and Start menu shortcuts, the firewall rules
 # (one admin prompt) and %LOCALAPPDATA%\HUD\app. Asks before deleting settings, layout and paired phones (%APPDATA%\HUD).
 $ErrorActionPreference = 'Stop'
 function Stop-AdbFrom($folder) {
@@ -13,7 +13,9 @@ $exe = Join-Path $dest 'HUD.exe'
 Get-Process HUD -ErrorAction SilentlyContinue | Where-Object { $_.Path -eq $exe } | Stop-Process -Force
 Stop-AdbFrom $dest
 Start-Sleep -Milliseconds 500
-Remove-Item (Join-Path ([Environment]::GetFolderPath('Startup')) 'HUD.lnk') -ErrorAction SilentlyContinue
+foreach ($folder in [Environment]::GetFolderPath('Startup'), [Environment]::GetFolderPath('Programs')) {
+    Remove-Item (Join-Path $folder 'HUD.lnk') -ErrorAction SilentlyContinue
+}
 
 Write-Host 'Removing the firewall rules (Windows asks for permission)...'
 Start-Process powershell -Verb RunAs -Wait -WindowStyle Hidden `
