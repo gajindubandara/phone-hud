@@ -13,10 +13,10 @@ data (clock, weather, music, processes, resources) from whichever computer is se
 
 ## Status
 
-**Phase 0 done (2026-12-10).** Git repository created (nothing committed yet). Phone checks passed: API 26, 64-bit,
-1.8 GB RAM; a Flutter stress test ran at 59.8 fps in both orientations using ~85 MB. APK target raised to 16 MB
-(empty app = 13.8 MB); CPU and RAM budgets matter more than size. Results in [docs/ROADMAP.md](docs/ROADMAP.md). Next: phase 1 (agent core),
-only when the user asks.
+**Phase 1 done (2026-12-10)** apart from the user's own browser check (see the roadmap). The agent is in `agent/`
+(`.venv`, `python -m hud --dev --no-tray`, `/dev` page, 36 tests). It meets the idle budgets (0.02 % CPU, 42 MB
+private). NVIDIA code is untested until the desktop PC. Phase 0 (phone checks, 59.8 fps) is committed; phase 1 is
+not committed yet. Next: phase 2 (music, volume, temperatures, capabilities), only when the user asks.
 
 Tick the boxes in the roadmap as work gets done, and update this Status section at the end of each phase.
 

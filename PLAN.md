@@ -86,7 +86,7 @@ Details: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 |---|---|---|
 | Name | HUD | — |
 | Computers | Desktop PC (Windows, NVIDIA) and laptop (Windows, Intel) | — |
-| Desktop agent | Python 3.13, FastAPI + psutil, tray icon | ARCHITECTURE |
+| Desktop agent | Python 3.13, Starlette + uvicorn + psutil, tray icon (FastAPI dropped 2026-12-10: +12 MB RAM for unused API docs) | ARCHITECTURE |
 | Agent delivery | `HUD.exe` (PyInstaller `--onedir`, Nuitka as fallback) in a zip with an install script; no Python needed on the target; `adb` bundled | SETUP |
 | Phone app | Flutter, Android 8+ (`minSdk 26`), portrait and landscape | ARCHITECTURE |
 | Screen editor | Web page served by the agent, only reachable from the computer itself; GridStack.js | AGENT |

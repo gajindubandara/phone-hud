@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>HUD agent: live data (dev)</title>
+<style>
+  body { font: 14px system-ui, sans-serif; background: #0e1117; color: #e6e6e6; margin: 20px; }
+  h1 { font-size: 18px; } h2 { font-size: 14px; margin: 0 0 6px; color: #4fc3f7; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 12px; }
+  .card { background: #1e2430; border-radius: 8px; padding: 12px; }
+  pre { margin: 0; white-space: pre-wrap; word-break: break-word; font-size: 12px; }
+  table { border-collapse: collapse; width: 100%; font-size: 12px; }
+  td, th { text-align: left; padding: 2px 6px; } td.n { text-align: right; }
+  button { font-size: 11px; }
+  #status { color: #9aa; }
+</style>
+</head>
+<body>
+<h1>HUD agent: live data <span id="status"></span></h1>
+<p>Development page (only with <code>--dev</code>). Topics: <span id="topics"></span></p>
+<div class="grid" id="cards"></div>
+<h2 style="margin-top:16px">Processes (top 25 by CPU)</h2>
+<div class="card"><table id="procs"></table></div>
+<h2 style="margin-top:16px">Agent diagnostics</h2>
+<div class="card"><pre id="diag"></pre></div>
+<script>
+"use strict";
+const TOPICS = ["cpu", "memory", "gpu", "network", "disks", "battery", "system", "processes"];
+document.getElementById("topics").textContent = TOPICS.join(", ");
+const state = {};
+const cards = {};
+for (const t of TOPICS.filter(t => t !== "processes")) {
+  const div = document.createElement("div");
+  div.className = "card";
+  const h = document.createElement("h2"); h.textContent = t;
+  const pre = document.createElement("pre");
+  div.append(h, pre);
+  document.getElementById("cards").append(div);
+  cards[t] = pre;
+}
+function cell(row, text, cls) {
+  const td = document.createElement("td"); td.textContent = text; if (cls) td.className = cls; row.append(td);
+}
+function drawProcs(p) {
+  const table = document.getElementById("procs");
+  table.replaceChildren();
+  const head = document.createElement("tr");
+  for (const c of ["pid", "name", "cpu %", "mem MB", ""]) { const th = document.createElement("th"); th.textContent = c; head.append(th); }
+  table.append(head);
+  for (const [pid, cpu, mem] of p.rows.slice(0, 25)) {
+    const name = p.names[pid] || "?";
+    const tr = document.createElement("tr");
+    cell(tr, pid, "n"); cell(tr, name); cell(tr, cpu.toFixed(1), "n"); cell(tr, mem.toFixed(1), "n");
+    const td = document.createElement("td"); const b = document.createElement("button");
+    b.textContent = "End"; b.onclick = () => endProc(pid, name); td.append(b); tr.append(td);
+    table.append(tr);
+  }
+}
+async function endProc(pid, name) {
+  if (!confirm(`End ${name} (pid ${pid}) on this computer?`)) return;
+  const r = await fetch(`/api/processes/${pid}/end`, {
+    method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({name, tree: false})
+  });
+  alert(`${r.status}: ${(await r.json()).detail}`);
+}
+const es = new EventSource("/api/stream?topics=" + TOPICS.join(","));
+const status = document.getElementById("status");
+es.onopen = () => status.textContent = "(connected)";
+es.onerror = () => status.textContent = "(reconnecting…)";
+for (const t of TOPICS) {
+  es.addEventListener(t, ev => {
+    // Each event is a patch: dict values are patched one level down, everything else is replaced.
+    const s = state[t] = state[t] || {};
+    for (const [k, v] of Object.entries(JSON.parse(ev.data))) {
+      s[k] = (v && typeof v === "object" && !Array.isArray(v) && s[k]) ? Object.assign(s[k], v) : v;
+    }
+    if (t === "processes") drawProcs(state[t]);
+    else cards[t].textContent = JSON.stringify(state[t], null, 1);
+  });
+}
+async function diag() {
+  try { document.getElementById("diag").textContent = JSON.stringify(await (await fetch("/api/diag")).json(), null, 1); }
+  catch (e) { /* agent stopped */ }
+}
+setInterval(diag, 2000); diag();
+</script>
+</body>
+</html>

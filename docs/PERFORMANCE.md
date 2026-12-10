@@ -13,10 +13,14 @@ breaks a budget is fixed before moving on.
 |---|---|---|---|---|
 | CPU (average, % of the whole CPU) | ≤ 0.1 % | ≤ 0.5 % | ≤ 1.5 % | 3 % |
 | RAM (working set) | ≤ 60 MB | ≤ 80 MB | ≤ 90 MB | 120 MB |
-| Threads | ≤ 6 | ≤ 8 | ≤ 8 | — |
+| Threads (HUD's own / total) | ≤ 4 / ≤ 10 | ≤ 4 / ≤ 10 | ≤ 4 / ≤ 10 | — |
 | Network to the phone | 0 | ≤ 2 KB/s | ≤ 6 KB/s | — |
 | Disk writes | only on save / log lines | same | same | — |
 | Start-up to tray icon | ≤ 3 s | | | 5 s |
+
+Threads: Python on Windows starts with 4 threads Windows creates itself (measured on a bare `python.exe`), so
+the total is checked against 10. HUD's own: the server thread, the 2-thread pool, the tray's message loop.
+(Changed from "≤ 6 total" on 2026-12-10, after measuring.)
 
 | Size | Target | Ceiling |
 |---|---|---|
@@ -47,11 +51,12 @@ hold.
 | **One sampler per topic** | Several subscribers share one reading; never one loop per phone. |
 | **Event-driven where possible** | Media and volume use Windows events (`winrt` session events, Core Audio callbacks), not polling. USB uses `adb track-devices` (a blocking stream), not repeated `adb devices`. |
 | **Reuse handles** | One `win32pdh` query opened once and refreshed; NVML initialised once, only on NVIDIA machines; `psutil.Process` objects cached between process-list refreshes. |
-| **Cheap process list** | `psutil.process_iter(attrs=[…])` with only the needed fields; names and icons cached by pid; the list is sent as compact arrays, not one object per process. |
+| **Cheap process list** | One `NtQuerySystemInformation` call returns every process (pid, name, CPU time, private working set) in ~4 ms. psutil was measured at ~800 ms per list (it falls back to a full scan for each process it may not open), so it is used only to end processes. Sent as compact arrays; names only when they change. |
 | **Small messages** | Only changed values per event; numbers rounded (1 decimal); keys short in stream events; album pictures sent once per song, by id, resized to ≤ 300 px. |
 | **One event loop** | All providers are asyncio tasks in uvicorn's loop; blocking Windows calls go to a small thread pool (max 2). |
 | **No heavy imports at start** | `nvidia-ml-py`, `winrt` and `pycaw` imported only when their topic first starts. |
 | **Quiet logging** | INFO level, rotated at 1 MB, no per-sample lines. |
+| **Trim when idle** | When the last topic stops: free the process-list buffers, `gc.collect()`, and one `SetProcessWorkingSetSize(-1, -1)` so Windows takes back unused pages. Once per idle transition, no cost while idle. |
 | **No layout validation on hot paths** | `pydantic` runs only when a layout is saved or synced. |
 
 **Packaging size** (`hud.spec`):

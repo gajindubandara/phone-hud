@@ -1,0 +1,5 @@
+# Development only, never shipped.
+pytest
+pip-audit
+pip-tools
+httpx  # Starlette's TestClient

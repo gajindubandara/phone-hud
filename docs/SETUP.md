@@ -21,30 +21,18 @@
 
 ### 1.2 Python packages (`agent/requirements.txt`)
 
-Versions are pinned when phase 1 starts.
+The list lives in `agent/requirements.in`; `requirements.txt` holds exact versions with hashes, made by
+`pip-compile --generate-hashes --allow-unsafe requirements.in` (SECURITY §8). Installed with
+`pip install --require-hashes -r requirements.txt`; `scripts/setup-dev.ps1` does it all on the laptop.
 
-```
-fastapi
-uvicorn
-sse-starlette
-httpx
-cryptography
-psutil
-pywin32
-nvidia-ml-py
-winrt-Windows.Media.Control
-winrt-Windows.Foundation
-winrt-Windows.Storage.Streams
-pycaw
-comtypes
-pystray
-Pillow
-```
+| Phase | Packages |
+|---|---|
+| 1 (pinned 2026-12-10) | `starlette` 1.10, `pydantic` 2.14, `uvicorn` 0.56, `psutil` 7.2, `pywin32` 312, `nvidia-ml-py` 13.615, `pystray` 0.19, `Pillow` 13.0 |
+| 2 | `winrt-Windows.Media.Control`, `winrt-Windows.Foundation`, `winrt-Windows.Storage.Streams`, `pycaw`, `comtypes`, `httpx` |
+| 6 | `cryptography` |
 
-Installed with `pip install --require-hashes -r requirements.txt` (exact versions and hashes are written when phase 1
-starts; see [SECURITY.md §8](SECURITY.md#8-supply-chain-and-updates)).
-
-`agent/requirements-dev.txt` (never shipped): `pytest`, `pip-audit`, `pyinstaller` (`nuitka` only if needed).
+`agent/requirements-dev.in` (never shipped): `pytest`, `pip-audit`, `pip-tools`, `httpx` (for Starlette's test
+client); `pyinstaller` from phase 7 (`nuitka` only if needed).
 
 ### 1.3 Editor library
 

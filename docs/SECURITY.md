@@ -44,6 +44,10 @@ Limits: 5 wrong codes → pairing locked for 1 minute and the code is replaced; 
 - Keys never appear in logs, error messages, the editor or the layout file.
 - Removing a phone (editor or tray) deletes its hash; its open stream is closed at once.
 - `GET /api/info` reveals only the machine id, name, version and layout revisions.
+- Every request on the phone listener is also refused if its `Host` is not this computer (`127.0.0.1`,
+  `localhost`; the LAN address from phase 4) or if it carries an `Origin` from another site. A web page in a
+  browser on the computer therefore can't reach the agent through DNS rebinding or a cross-site form (in place
+  from phase 1, before keys exist).
 
 ## 4. Encryption (HTTPS with a pinned certificate)
 

@@ -38,17 +38,18 @@
 
 | Need | Package |
 |---|---|
-| Web server, JSON API, the editor's files | `fastapi`, `uvicorn` |
-| Live updates (server-sent events) | `sse-starlette` |
+| Web server, JSON API, the editor's files | `starlette`, `uvicorn` (not FastAPI: its import alone added ~12 MB RAM, mostly API-documentation models HUD never serves; dropped in phase 1) |
+| Live updates (server-sent events) | Starlette's `StreamingResponse` (no extra package; `sse-starlette` dropped in phase 1) |
 | Outgoing HTTP (LibreHardwareMonitor, city search) | `httpx` |
-| CPU, RAM, disks, network, battery, processes, ending processes | `psutil` |
+| CPU, RAM, disks, network, battery, ending processes | `psutil` |
+| The process list (all processes in one call, like Task Manager) | built-in `ctypes`: `NtQuerySystemInformation` (`providers/winproc.py`) |
 | GPU load and memory on any GPU (Windows counters) | `pywin32` (`win32pdh`) |
 | NVIDIA temperature, power, fan, VRAM | `nvidia-ml-py` (only if an NVIDIA GPU is found) |
 | CPU, motherboard and drive temperatures | LibreHardwareMonitor's web server (optional) |
 | Now playing and media controls | `winrt-Windows.Media.Control`, `winrt-Windows.Foundation`, `winrt-Windows.Storage.Streams` |
 | Master volume and mute | `pycaw`, `comtypes` |
 | Tray icon, pairing code, menu | `pystray`, `Pillow` |
-| Validating layouts and every request body | `pydantic` (comes with FastAPI) |
+| Validating layouts and every request body | `pydantic` |
 | HTTPS certificate (self-signed, pinned by the phone) | `cryptography` |
 | Wi-Fi discovery | built-in `socket` |
 | USB tunnel | built-in `subprocess` running `adb` (the copy next to `HUD.exe` first, then `PATH`) |
@@ -139,7 +140,7 @@ hud/
 │   ├── hud.spec                     PyInstaller recipe
 │   ├── hud/
 │   │   ├── __main__.py              start-up: tray on the main thread, server in a thread
-│   │   ├── server.py                FastAPI app, routes
+│   │   ├── server.py                Starlette app, routes, request guard
 │   │   ├── auth.py                  pairing window, codes, keys, lockout, rate limits
 │   │   ├── tls.py                   certificate creation, fingerprint
 │   │   ├── editor_server.py         the 127.0.0.1:47803 listener and its checks
@@ -155,6 +156,8 @@ hud/
 │   │   │   ├── nvidia.py            NVML extras
 │   │   │   ├── temps.py             LibreHardwareMonitor reader
 │   │   │   ├── processes.py         list, group, end, protected names
+│   │   │   ├── winproc.py           all processes in one system call (ctypes)
+│   │   │   ├── pdh.py               Windows performance counter query
 │   │   │   ├── media.py             now playing + controls (winrt)
 │   │   │   ├── volume.py            master volume (pycaw)
 │   │   │   └── capabilities.py      drives, sensors, GPU kind, battery (for the editor)
@@ -162,6 +165,9 @@ hud/
 │   │   ├── usb.py                   adb track-devices + adb reverse
 │   │   ├── tray.py                  icon, pairing code, Edit screens…, quit
 │   │   ├── settings.py
+│   │   ├── pool.py                  the 2-thread pool for blocking calls
+│   │   ├── diagnostics.py           HUD's own CPU, RAM, threads
+│   │   ├── devpage.html             live-data test page (only with --dev)
 │   │   └── editor/                  index.html, editor.css, editor.js, previews/, vendor/gridstack/
 │   └── tests/
 ├── app/                             Flutter

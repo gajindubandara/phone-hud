@@ -99,8 +99,11 @@ Volume through `pycaw` (default output device). The phone moves the progress bar
 
 ### 2.4 Processes
 
-- CPU % per process: `psutil`'s `cpu_percent()` needs two readings, so the agent keeps `Process` objects between
-  refreshes and divides by the number of cores (100 % = the whole CPU, like Task Manager).
+- The list comes from one `NtQuerySystemInformation(SystemProcessInformation)` call (`providers/winproc.py`), the
+  way Task Manager reads it: ~4 ms for 350 processes, no access rights needed. Memory is the private working set
+  (Task Manager's *Memory* column).
+- CPU % per process: the change in CPU time between two snapshots (keyed by pid + creation time), divided by the
+  number of cores (100 % = the whole CPU, like Task Manager).
 - Protected names are never ended: `System`, `Idle`, `Registry`, `csrss`, `wininit`, `winlogon`, `services`, `lsass`,
   `smss`, `svchost`, `dwm`, `fontdrvhost`, and `HUD` itself. `explorer` gets an extra warning instead.
 - The phone sends both pid and name; the agent refuses if they no longer match (pids get reused).
@@ -139,6 +142,34 @@ registry). Nothing else is collected.
 | `media` | on change; position every 1 s while playing | title, artist, album, app, playing, position, duration, artId |
 | `volume` | on change | level, muted |
 | `system` | 60 s | computer name, Windows version, uptime |
+
+### 3.1 Stream format
+
+`GET /api/stream?topics=cpu,memory` answers with server-sent events, one `event:` per topic, `data:` a JSON
+object. **Each event is a patch:** only the top-level keys that changed since the last reading. A value that is a
+dict is patched one level down (only new or changed entries; nothing is removed by a patch); lists and plain values
+are replaced whole. On subscribing, the first event of each topic is the full reading. A `: keep-alive` comment
+comes every 15 s when nothing else is sent. Unknown topics → `400`; more than 8 open streams → `503`.
+
+| Topic | Fields (units) |
+|---|---|
+| `cpu` | `total` (%), `cores` ([%], whole numbers), `mhz` (current clock, from `% Processor Performance` × base clock) |
+| `memory` | `used`, `total` (MB), `pct` |
+| `gpu` | `name`, `load` (% of the busiest adapter), `ded`, `shr` (MB, adapter using the most memory), `adapters` ([{`id`, `load`, `ded`, `shr`}]); NVIDIA only: `nv` ([{`name`, `temp` °C, `power` W, `fan` %, `load` %, `used`, `total` MB}]; a reading the card doesn't support is `null`) |
+| `disks` | `drives` ([{`mount`, `used`, `total` GB}]), `io` ([{`disk`, `read`, `write` KB/s}] per physical disk) |
+| `network` | `down`, `up` (KB/s, all interfaces), `ip` (address of the default-route interface) |
+| `battery` | `present`; if present: `pct`, `plugged`, `secsLeft` (`null` when charging or unknown) |
+| `processes` | `rows` ([[pid, cpu %, private working set MB]], by CPU), `names` ({"pid": name}, a dict, so only new ones are sent; the phone drops names whose pid left `rows`) |
+| `system` | `name`, `os`, `uptime` (s) |
+
+`GET /api/processes?sort=cpu|mem|name&group=0|1` → `{cols, rows}`: `cols` `["pid","name","cpu","mem"]`, or grouped
+by name `["pids","name","cpu","mem","count"]`.
+
+`POST /api/processes/{pid}/end` → `{detail, ended: [pids]}` with `200` ended, `404` gone, `409` name mismatch,
+`403` protected or access denied.
+
+`GET /api/diag` → HUD's own CPU %, RAM, threads, open streams, and per topic: running, subscribers, samples,
+errors, last and max sample time (ms, measured in the pool thread). Moves to the editor listener in phase 5.
 
 ## 4. Editor security
 

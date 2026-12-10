@@ -40,14 +40,32 @@ before phase 1.
 
 ## Phase 1: Agent core
 
-- [ ] FastAPI app on port 47801 (only `127.0.0.1` and plain HTTP for now), tray icon with Quit, `hud.log`
-- [ ] Samplers start on subscribe and stop 10 s after the last unsubscribe; lazy imports (PERFORMANCE §2)
-- [ ] Self-report of HUD's own CPU, RAM and sampler times (for the Diagnostics panel later)
-- [ ] Providers: `system`, `processes` (with end), `gpu`, `nvidia`
-- [ ] Topics and `GET /api/stream`
+- [x] Starlette app on port 47801 (only `127.0.0.1` and plain HTTP for now), tray icon with Quit, `hud.log`
+- [x] Samplers start on subscribe and stop 10 s after the last unsubscribe; lazy imports (PERFORMANCE §2)
+- [x] Self-report of HUD's own CPU, RAM and sampler times (for the Diagnostics panel later)
+- [x] Providers: `system`, `processes` (with end), `gpu`, `nvidia` (NVIDIA code untested until the desktop PC: the laptop has none; it skips itself cleanly)
+- [x] Topics and `GET /api/stream`
 
 **Done when:** a browser on the laptop shows live CPU, RAM, GPU and network data from the stream, and ending Notepad
 through the API works. Idle 10 min: ≤ 0.1 % CPU, ≤ 60 MB RAM.
+
+**Phase 1 results** (2026-12-10, laptop, `pythonw -m hud` with tray; 10 min idle after 15 s of streaming every topic):
+
+| Check | Result |
+|---|---|
+| Idle CPU | **0.019 %** average, 0.23 % peak over 5 s ✓ (≤ 0.1 %) |
+| Idle RAM | working set **12 MB** after the idle trim, private **42 MB** ✓ (≤ 60 MB); 50 MB right after start, 58 MB while streaming everything |
+| Threads | 10 total (4 are Windows' own), 4 HUD ✓ |
+| Start-up to serving | 0.7 s ✓ (one cold first start: 4.4 s) |
+| Samplers stop 10 s after the last subscriber | ✓ |
+| Sample cost | all topics 0.3–5 ms per reading; the process list 4 ms (was ~800 ms with psutil) |
+| Stream size, every topic at once | ~4 KB/s, of which processes ~3.6 KB/s ✓ (≤ 6 KB/s) |
+| Ending a process through the API | ✓ on a test process (wrong name → 409, gone → 404, logged); unit tests cover protected names |
+| Tests | 36 passing (`cd agent; .venv\Scripts\python -m pytest -q`) |
+
+Changed on the way: FastAPI → Starlette (RAM); process list via `NtQuerySystemInformation` (CPU); thread budget
+re-based on measurement; idle memory trim. Still to do by the user: look at `http://127.0.0.1:47801/dev` in a browser
+(`cd agent; .venv\Scripts\python -m hud --dev`) and end a Notepad from it.
 
 ## Phase 2: Music, volume, temperatures, capabilities
 
