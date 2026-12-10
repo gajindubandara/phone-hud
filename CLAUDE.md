@@ -13,10 +13,10 @@ data (clock, weather, music, processes, resources) from whichever computer is se
 
 ## Status
 
-**Phase 1 done (2026-12-10)** apart from the user's own browser check (see the roadmap). The agent is in `agent/`
-(`.venv`, `python -m hud --dev --no-tray`, `/dev` page, 36 tests). It meets the idle budgets (0.02 % CPU, 42 MB
-private). NVIDIA code is untested until the desktop PC. Phase 0 (phone checks, 59.8 fps) is committed; phase 1 is
-not committed yet. Next: phase 2 (music, volume, temperatures, capabilities), only when the user asks.
+**Phase 2 done (2026-12-10)**, not committed yet. The agent in `agent/` now also serves music (Windows media
+session; tested with the Spotify PWA), volume, temperatures (LibreHardwareMonitor: the user skipped installing it,
+so untested live) and capabilities. `scripts/bench-agent.ps1` passes with every topic (0.15 % CPU, 75 MB). NVIDIA
+code is still untested until the desktop PC. Next: phase 3 (layout document), only when the user asks.
 
 Tick the boxes in the roadmap as work gets done, and update this Status section at the end of each phase.
 

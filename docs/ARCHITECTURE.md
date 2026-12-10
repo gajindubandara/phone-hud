@@ -40,7 +40,7 @@
 |---|---|
 | Web server, JSON API, the editor's files | `starlette`, `uvicorn` (not FastAPI: its import alone added ~12 MB RAM, mostly API-documentation models HUD never serves; dropped in phase 1) |
 | Live updates (server-sent events) | Starlette's `StreamingResponse` (no extra package; `sse-starlette` dropped in phase 1) |
-| Outgoing HTTP (LibreHardwareMonitor, city search) | `httpx` |
+| Outgoing HTTP (LibreHardwareMonitor, city search) | built-in `urllib` (not `httpx`: less memory; changed in phase 2) |
 | CPU, RAM, disks, network, battery, ending processes | `psutil` |
 | The process list (all processes in one call, like Task Manager) | built-in `ctypes`: `NtQuerySystemInformation` (`providers/winproc.py`) |
 | GPU load and memory on any GPU (Windows counters) | `pywin32` (`win32pdh`) |

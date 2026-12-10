@@ -161,6 +161,15 @@ comes every 15 s when nothing else is sent. Unknown topics → `400`; more than 
 | `battery` | `present`; if present: `pct`, `plugged`, `secsLeft` (`null` when charging or unknown) |
 | `processes` | `rows` ([[pid, cpu %, private working set MB]], by CPU), `names` ({"pid": name}, a dict, so only new ones are sent; the phone drops names whose pid left `rows`) |
 | `system` | `name`, `os`, `uptime` (s) |
+| `temps` | `available` (LibreHardwareMonitor reachable), `sensors` ([{`id`, `name`, `hw`, `c` °C}]). When unavailable it is probed again every 30 s |
+| `media` | `active`; if active: `app`, `title`, `artist`, `album`, `artId` (or `null`), `playing`, `position`, `duration` (s, `null` if the app gives none), `can` ({`play`, `pause`, `next`, `previous`, `seek`}). Sent on change and every second while playing (position moves) |
+| `volume` | `level` (0–100), `muted`, `device` (default output's name). Sent on change |
+
+Media and volume are event-driven: Windows callbacks wake the topic, so changes arrive at once. `GET /api/media/art?id=`
+→ JPEG ≤ 300 px (the id is a hash of title, artist and album; the last 4 pictures are kept). Media controls answer
+`{ok}` with `200`, or `409` when there is no session or the app refused. `POST /api/volume` answers with the new
+state. `GET /api/capabilities` → `{gpu, gpus, cores, battery, drives, sensors: {available, list}, media, volume}`
+(phase 3 moves it into the machine's layout section).
 
 `GET /api/processes?sort=cpu|mem|name&group=0|1` → `{cols, rows}`: `cols` `["pid","name","cpu","mem"]`, or grouped
 by name `["pids","name","cpu","mem","count"]`.

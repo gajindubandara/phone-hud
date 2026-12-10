@@ -136,3 +136,41 @@ def test_on_idle_runs_once_when_the_last_topic_stops():
         assert calls == [1, 1]  # nothing started since: no extra call at shutdown
 
     asyncio.run(go())
+
+
+class AsyncWaker:
+    """An async, event-driven fake: its value changes when poked from another thread."""
+
+    instance = None
+
+    async def open(self):
+        AsyncWaker.instance = self
+        self.value = 0
+
+    async def sample(self):
+        return {"v": self.value}
+
+    async def close(self):
+        pass
+
+
+def test_async_sampler_and_wake_from_another_thread():
+    import threading
+
+    async def go():
+        hub = Hub({"w": TopicSpec(60, f"{__name__}:AsyncWaker")}, stop_delay=0.1)
+        sub = hub.subscribe(frozenset({"w"}))
+        await asyncio.sleep(0.05)
+        assert sub.take() == {"w": {"v": 0}}
+        s = AsyncWaker.instance
+
+        def poke():
+            s.value = 7
+            s.wake()
+
+        threading.Thread(target=poke).start()
+        await asyncio.wait_for(sub.ready.wait(), 1)  # far sooner than the 60 s interval
+        assert sub.take() == {"w": {"v": 7}}
+        await hub.close()
+
+    asyncio.run(go())

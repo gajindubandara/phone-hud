@@ -13,14 +13,16 @@ breaks a budget is fixed before moving on.
 |---|---|---|---|---|
 | CPU (average, % of the whole CPU) | ≤ 0.1 % | ≤ 0.5 % | ≤ 1.5 % | 3 % |
 | RAM (working set) | ≤ 60 MB | ≤ 80 MB | ≤ 90 MB | 120 MB |
-| Threads (HUD's own / total) | ≤ 4 / ≤ 10 | ≤ 4 / ≤ 10 | ≤ 4 / ≤ 10 | — |
+| Threads (HUD's own / total) | ≤ 4 / ≤ 16 | ≤ 4 / ≤ 16 | ≤ 4 / ≤ 16 | — |
 | Network to the phone | 0 | ≤ 2 KB/s | ≤ 6 KB/s | — |
 | Disk writes | only on save / log lines | same | same | — |
 | Start-up to tray icon | ≤ 3 s | | | 5 s |
 
-Threads: Python on Windows starts with 4 threads Windows creates itself (measured on a bare `python.exe`), so
-the total is checked against 10. HUD's own: the server thread, the 2-thread pool, the tray's message loop.
-(Changed from "≤ 6 total" on 2026-12-10, after measuring.)
+Threads: HUD's own (Python) threads are the strict limit: the main/tray thread, the server thread and the
+2-thread pool. The total also counts threads Windows creates by itself: 4 in any Python process (measured on a bare
+`python.exe`), plus thread-pool threads that deliver media (WinRT) and volume (COM) notifications; with every topic
+running the total was 14. Changed on 2026-12-10 after measuring: "≤ 6 total" → "≤ 4 / ≤ 10" (phase 1) → "≤ 4 / ≤ 16"
+(phase 2).
 
 | Size | Target | Ceiling |
 |---|---|---|

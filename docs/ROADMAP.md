@@ -69,10 +69,27 @@ re-based on measurement; idle memory trim. Still to do by the user: look at `htt
 
 ## Phase 2: Music, volume, temperatures, capabilities
 
-- [ ] `media.py`, `volume.py`, `temps.py`, `capabilities.py`
+- [x] `media.py`, `volume.py`, `temps.py`, `capabilities.py`
+- [x] `scripts/bench-agent.ps1` (+ `bench_agent.py`): every topic for 5 min, fails above the budgets
 
 **Done when:** a song in Spotify or YouTube shows in the `media` topic, `next` skips it, and with LibreHardwareMonitor
 running the CPU temperature appears. `bench-agent.ps1` with all topics: within the PERFORMANCE §1.1 budgets.
+
+**Phase 2 results** (2026-12-10, laptop):
+
+| Check | Result |
+|---|---|
+| Song in the `media` topic | ✓ Spotify PWA: title, artist, album, album picture (5.8 KB JPEG), position every second |
+| `next` skips it | ✓ (once Spotify's web player paused instead; not repeatable in later tries) |
+| CPU temperature with LibreHardwareMonitor | **skipped by the user's choice** (LHM not installed). The topic reports `available: false` and probes every 30 s; the parser is unit-tested on LHM's format |
+| `bench-agent.ps1`, all 11 topics, 5 min | **PASS**: CPU 0.15 % avg (≤ 1.5), RAM 75 MB working set / 49 MB private (≤ 90), 3.2 KB/s, 4 HUD threads, 14 total (≤ 16) |
+| Tests | 44 passing |
+
+Found on the way: Windows' "current" media session is often Teams' idle call session, so HUD picks the session
+itself (playing → last playing → one with track controls); Chrome drops a web app's session for < 1 s on a song
+change, so a playing app is held for 3 s; web apps are named from their Start Menu shortcut ("Spotify", not
+"Chrome"). Volume: 0.8 ms per reading (default device checked by id). Thread budget changed to ≤ 4 HUD / ≤ 16 total
+(Windows' own notification threads).
 
 ## Phase 3: Layout document
 

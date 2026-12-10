@@ -18,6 +18,12 @@
 <body>
 <h1>HUD agent: live data <span id="status"></span></h1>
 <p>Development page (only with <code>--dev</code>). Topics: <span id="topics"></span></p>
+<p>
+  Media: <button onclick="post('/api/media/previous')">⏮</button> <button onclick="post('/api/media/toggle')">⏯</button>
+  <button onclick="post('/api/media/next')">⏭</button> &nbsp; <img id="art" alt="" style="height:48px;vertical-align:middle">
+  &nbsp; Volume: <input id="vol" type="range" min="0" max="100" onchange="post('/api/volume', {level: +this.value})">
+  <button onclick="post('/api/volume', {muted: !(state.volume || {}).muted})">mute</button>
+</p>
 <div class="grid" id="cards"></div>
 <h2 style="margin-top:16px">Processes (top 25 by CPU)</h2>
 <div class="card"><table id="procs"></table></div>
@@ -25,7 +31,7 @@
 <div class="card"><pre id="diag"></pre></div>
 <script>
 "use strict";
-const TOPICS = ["cpu", "memory", "gpu", "network", "disks", "battery", "system", "processes"];
+const TOPICS = ["media", "volume", "temps", "cpu", "memory", "gpu", "network", "disks", "battery", "system", "processes"];
 document.getElementById("topics").textContent = TOPICS.join(", ");
 const state = {};
 const cards = {};
@@ -56,6 +62,10 @@ function drawProcs(p) {
     table.append(tr);
   }
 }
+async function post(url, body) {
+  const r = await fetch(url, {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(body || {})});
+  if (!r.ok) console.warn(url, r.status, await r.text());
+}
 async function endProc(pid, name) {
   if (!confirm(`End ${name} (pid ${pid}) on this computer?`)) return;
   const r = await fetch(`/api/processes/${pid}/end`, {
@@ -74,6 +84,8 @@ for (const t of TOPICS) {
     for (const [k, v] of Object.entries(JSON.parse(ev.data))) {
       s[k] = (v && typeof v === "object" && !Array.isArray(v) && s[k]) ? Object.assign(s[k], v) : v;
     }
+    if (t === "media") document.getElementById("art").src = s.artId ? "/api/media/art?id=" + s.artId : "";
+    if (t === "volume") document.getElementById("vol").value = s.level;
     if (t === "processes") drawProcs(state[t]);
     else cards[t].textContent = JSON.stringify(state[t], null, 1);
   });

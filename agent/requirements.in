@@ -1,6 +1,6 @@
 # Runtime packages for the HUD agent. Pinned with hashes into requirements.txt by:
 #   .venv\Scripts\pip-compile --generate-hashes --allow-unsafe requirements.in
-# Phase 2 adds: winrt-*, pycaw, comtypes, httpx. Phase 6 adds: cryptography.
+# Phase 6 adds: cryptography.
 starlette
 pydantic
 uvicorn
@@ -9,3 +9,10 @@ pywin32
 nvidia-ml-py
 pystray
 Pillow
+# Phase 2: music (Windows media session), volume (Core Audio)
+winrt-runtime
+winrt-Windows.Foundation
+winrt-Windows.Media.Control
+winrt-Windows.Storage.Streams
+pycaw
+comtypes

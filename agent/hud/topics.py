@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import asyncio
 import importlib
+import inspect
 import logging
 import time
 from dataclasses import dataclass, field
@@ -25,7 +26,13 @@ log = logging.getLogger(__name__)
 
 
 class Sampler(Protocol):
-    """A provider. All three methods are blocking and run in the thread pool."""
+    """A provider. open/sample/close are either all blocking (run in the thread pool) or all `async def` (run on
+    the event loop, for APIs like winrt that are async already).
+
+    Event-driven providers (media, volume) call `self.wake()` from any thread when something changes: the hub then
+    takes a reading at once instead of waiting for the interval. The hub sets `wake` before `open`."""
+
+    wake: Any
 
     def open(self) -> None: ...
     def sample(self) -> dict[str, Any]: ...
@@ -38,7 +45,7 @@ class TopicSpec:
     factory: str  # "module:Class", imported only when the topic first starts (lazy imports)
 
 
-# AGENT §3. Phase 2 adds temps, media, volume.
+# AGENT §3.
 TOPICS: dict[str, TopicSpec] = {
     "cpu": TopicSpec(1, "hud.providers.system:CpuSampler"),
     "memory": TopicSpec(2, "hud.providers.system:MemorySampler"),
@@ -48,6 +55,10 @@ TOPICS: dict[str, TopicSpec] = {
     "battery": TopicSpec(30, "hud.providers.system:BatterySampler"),
     "processes": TopicSpec(2, "hud.providers.processes:ProcessesSampler"),
     "system": TopicSpec(60, "hud.providers.system:SystemSampler"),
+    "temps": TopicSpec(2, "hud.providers.temps:TempsSampler"),
+    # Event-driven: the interval is only how often a cached reading is looked at (cheap); changes wake it at once.
+    "media": TopicSpec(1, "hud.providers.media:MediaSampler"),
+    "volume": TopicSpec(10, "hud.providers.volume:VolumeSampler"),
 }
 
 
@@ -163,13 +174,25 @@ class Hub:
         sampler: Sampler | None = None
         try:
             sampler = _load_factory(t.spec.factory)()
-            await pool.run(sampler.open)
+            is_async = inspect.iscoroutinefunction(sampler.sample)
+            loop = asyncio.get_running_loop()
+            woken = asyncio.Event()
+            sampler.wake = lambda: loop.call_soon_threadsafe(woken.set)
+            if is_async:
+                await sampler.open()
+            else:
+                await pool.run(sampler.open)
             log.info("topic %s started", t.name)
             next_at = time.monotonic()
             while True:
                 st = t.stats
                 try:
-                    data, ms, cpu_ms = await pool.run(_timed, sampler.sample)
+                    if is_async:
+                        w = time.perf_counter()
+                        data = await sampler.sample()
+                        ms = cpu_ms = (time.perf_counter() - w) * 1000
+                    else:
+                        data, ms, cpu_ms = await pool.run(_timed, sampler.sample)
                     st.samples += 1
                     st.last_ms = ms
                     st.max_ms = max(st.max_ms, ms)
@@ -186,7 +209,12 @@ class Hub:
                 if delay < 0:  # fell behind (sleep, slow call): don't try to catch up
                     next_at = time.monotonic()
                     delay = 0
-                await asyncio.sleep(delay)
+                try:
+                    await asyncio.wait_for(woken.wait(), delay)
+                    next_at = time.monotonic()  # woken early: the next regular reading counts from now
+                except TimeoutError:
+                    pass
+                woken.clear()
         except asyncio.CancelledError:
             pass
         except Exception:
@@ -197,7 +225,10 @@ class Hub:
                 t.last = {}
             if sampler is not None:
                 try:
-                    await asyncio.shield(pool.run(sampler.close))
+                    if inspect.iscoroutinefunction(sampler.close):
+                        await asyncio.shield(sampler.close())
+                    else:
+                        await asyncio.shield(pool.run(sampler.close))
                 except BaseException:
                     log.debug("topic %s: close failed", t.name, exc_info=True)
             log.info("topic %s stopped", t.name)

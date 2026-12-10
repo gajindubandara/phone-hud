@@ -47,6 +47,17 @@ class EndBody(BaseModel):
     tree: bool = False
 
 
+class SeekBody(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    position: float = Field(ge=0, le=86_400)  # seconds from the start of the song
+
+
+class VolumeBody(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    level: int | None = Field(default=None, ge=0, le=100)
+    muted: bool | None = None
+
+
 async def parse_body(request: Request, model: type[BaseModel]) -> Any:
     """JSON body → pydantic model; 422 with the reasons if it doesn't fit."""
     if request.headers.get("content-type", "").split(";")[0].strip().lower() != "application/json":
@@ -179,6 +190,54 @@ def create_app(settings: Settings, hub: Hub | None = None, dev: bool = False):
         r = await pool.run(p.end, pid, body.name, body.tree, who)
         return JSONResponse({"detail": r.message, "ended": r.ended}, status_code=r.status)
 
+    async def media_art(request: Request) -> Response:
+        from .providers import media
+
+        art_id = request.query_params.get("id", "")
+        data = media.ART.get(art_id) if len(art_id) <= 32 else None
+        if data is None:
+            raise HTTPException(404, "no such picture")
+        # The id is a hash of title/artist/album, so a picture never changes under its id: cache it for a day.
+        return Response(data, media_type="image/jpeg", headers={"Cache-Control": "private, max-age=86400"})
+
+    async def media_control(request: Request) -> Response:
+        from .providers import media
+
+        action = request.path_params["action"]
+        if action not in media.ACTIONS:
+            raise HTTPException(404, "unknown action")
+        try:
+            ok = await media.control(action)
+        except Exception as e:
+            log.info("media %s failed: %s", action, e)
+            ok = False
+        return JSONResponse({"ok": ok}, status_code=200 if ok else 409)
+
+    async def media_seek(request: Request) -> Response:
+        from .providers import media
+
+        body: SeekBody = await parse_body(request, SeekBody)
+        try:
+            ok = await media.seek(body.position)
+        except Exception as e:
+            log.info("media seek failed: %s", e)
+            ok = False
+        return JSONResponse({"ok": ok}, status_code=200 if ok else 409)
+
+    async def volume(request: Request) -> Response:
+        from .providers import volume as v
+
+        body: VolumeBody = await parse_body(request, VolumeBody)
+        if body.level is None and body.muted is None:
+            raise HTTPException(422, "give level or muted")
+        state = await pool.run(v.set_volume, body.level, body.muted)
+        return JSONResponse(state)
+
+    async def capabilities(request: Request) -> Response:
+        from .providers import capabilities as c
+
+        return JSONResponse(await pool.run(c.collect))
+
     async def diag(request: Request) -> Response:
         return JSONResponse({"version": __version__, "time": time.time(), "agent": diagnostics.own_usage(),
                              "streams": streams, "topics": hub.report()})
@@ -188,6 +247,11 @@ def create_app(settings: Settings, hub: Hub | None = None, dev: bool = False):
         Route("/api/stream", stream),
         Route("/api/processes", processes),
         Route("/api/processes/{pid:int}/end", end_process, methods=["POST"]),
+        Route("/api/media/art", media_art),
+        Route("/api/media/seek", media_seek, methods=["POST"]),
+        Route("/api/media/{action}", media_control, methods=["POST"]),
+        Route("/api/volume", volume, methods=["POST"]),
+        Route("/api/capabilities", capabilities),
         Route("/api/diag", diag),
     ]
     if dev:

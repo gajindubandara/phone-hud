@@ -28,7 +28,7 @@ The list lives in `agent/requirements.in`; `requirements.txt` holds exact versio
 | Phase | Packages |
 |---|---|
 | 1 (pinned 2026-12-10) | `starlette` 1.10, `pydantic` 2.14, `uvicorn` 0.56, `psutil` 7.2, `pywin32` 312, `nvidia-ml-py` 13.615, `pystray` 0.19, `Pillow` 13.0 |
-| 2 | `winrt-Windows.Media.Control`, `winrt-Windows.Foundation`, `winrt-Windows.Storage.Streams`, `pycaw`, `comtypes`, `httpx` |
+| 2 (pinned 2026-12-10) | `winrt-runtime` 4.2, `winrt-Windows.Foundation`, `winrt-Windows.Media.Control`, `winrt-Windows.Storage.Streams` (10.0.28000), `pycaw` 20260927, `comtypes` 1.5 |
 | 6 | `cryptography` |
 
 `agent/requirements-dev.in` (never shipped): `pytest`, `pip-audit`, `pip-tools`, `httpx` (for Starlette's test
