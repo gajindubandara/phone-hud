@@ -18,8 +18,12 @@ foreach ($folder in [Environment]::GetFolderPath('Startup'), [Environment]::GetF
 }
 
 Write-Host 'Removing the firewall rules (Windows asks for permission)...'
+$rules = @"
+Remove-NetFirewallRule -Group 'HUD' -ErrorAction SilentlyContinue
+Get-NetFirewallApplicationFilter | Where-Object { `$_.Program -like '$dest\*' } | Get-NetFirewallRule | Remove-NetFirewallRule
+"@
 Start-Process powershell -Verb RunAs -Wait -WindowStyle Hidden `
-    -ArgumentList '-NoProfile', '-Command', "Remove-NetFirewallRule -Group 'HUD' -ErrorAction SilentlyContinue"
+    -ArgumentList '-NoProfile', '-ExecutionPolicy', 'Bypass', '-Command', $rules
 
 if (Test-Path $dest) { Remove-Item (Split-Path $dest) -Recurse -Force }
 Write-Host 'HUD removed.'

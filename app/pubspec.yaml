@@ -1,7 +1,7 @@
 name: hud
 description: "HUD: a desk panel for your computers."
 publish_to: 'none'
-version: 0.1.0+1
+version: 0.8.0+2
 
 environment:
   sdk: ^3.14.2

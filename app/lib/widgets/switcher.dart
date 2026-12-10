@@ -33,13 +33,14 @@ class SwitcherWidget extends StatelessWidget {
         final parts = [
           if (link.problem == LinkProblem.notPaired) 'No computer' else hud.layout.machineName(link.machineId),
           if (word != null) word else if (cell.settings['showConnection'] != false) how,
+          if (link.agentOld) 'update HUD',
         ];
         final tile = Tile(
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
           child: Center(
             child: FittedBox(
               child: Row(mainAxisSize: MainAxisSize.min, children: [
-                Icon(Icons.circle, color: color, size: 14),
+                Icon(Icons.circle, color: link.agentOld ? upColor : color, size: 14),
                 const SizedBox(width: 8),
                 Text(parts.join(' · '), style: const TextStyle(color: Colors.white, fontSize: 20)),
               ]),

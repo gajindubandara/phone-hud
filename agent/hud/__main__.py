@@ -44,6 +44,16 @@ def main(argv: list[str] | None = None) -> int:
 
     setup_logging(console=args.dev or args.no_tray)
     log = logging.getLogger("hud")
+
+    from . import single
+
+    if not single.acquire(settings.data_dir()):
+        log.info("HUD is already running: opening its editor")
+        if not args.no_tray:
+            from .window import open_editor
+
+            open_editor(f"http://127.0.0.1:{args.editor_port}/editor/")
+        return 0
     s = settings.load()
 
     import asyncio

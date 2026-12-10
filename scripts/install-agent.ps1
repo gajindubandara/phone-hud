@@ -24,16 +24,23 @@ Copy-Item $src $dest -Recurse
 Get-ChildItem $dest -Recurse -File | Unblock-File  # the "downloaded from the internet" mark
 Write-Host "Copied to $dest"
 
-# 2. Firewall: phones reach HUD.exe on Private networks only (TCP 47801 HTTPS, UDP 47802 discovery).
+# 2. Firewall (SECURITY §9): phones reach HUD.exe on Private networks only (TCP 47801 HTTPS, UDP 47802 discovery).
+# HUD.exe is blocked on Public and Domain networks, and HUD's adb on all (the USB tunnel needs no network). Having a
+# rule for every network type also stops Windows' "Allow access?" prompt, whose answer would open Public networks;
+# rules that prompt made earlier for HUD's programs are removed.
+$adb = Join-Path $dest 'tools\adb\adb.exe'
 $rules = @"
 Remove-NetFirewallRule -Group 'HUD' -ErrorAction SilentlyContinue
+Get-NetFirewallApplicationFilter | Where-Object { `$_.Program -like '$dest\*' } | Get-NetFirewallRule | Remove-NetFirewallRule
 New-NetFirewallRule -Group 'HUD' -DisplayName 'HUD (phone, TCP 47801)' -Direction Inbound -Action Allow -Profile Private -Program '$exe' -Protocol TCP -LocalPort 47801 | Out-Null
 New-NetFirewallRule -Group 'HUD' -DisplayName 'HUD (discovery, UDP 47802)' -Direction Inbound -Action Allow -Profile Private -Program '$exe' -Protocol UDP -LocalPort 47802 | Out-Null
+New-NetFirewallRule -Group 'HUD' -DisplayName 'HUD (not on Public or Domain networks)' -Direction Inbound -Action Block -Profile Public,Domain -Program '$exe' | Out-Null
+New-NetFirewallRule -Group 'HUD' -DisplayName 'HUD adb (no network)' -Direction Inbound -Action Block -Profile Any -Program '$adb' | Out-Null
 "@
-# An update keeps the same path, so the rules from the last install still fit: no admin prompt then.
-$have = @(Get-NetFirewallRule -Group 'HUD' -ErrorAction SilentlyContinue | Where-Object {
-        ($_ | Get-NetFirewallApplicationFilter).Program -eq $exe -and $_.Profile -eq 'Private' })
-if ($have.Count -eq 2) {
+# An update keeps the same paths, so the rules from the last install still fit: no admin prompt then.
+$mine = @(Get-NetFirewallApplicationFilter | Where-Object { $_.Program -like "$dest\*" } | Get-NetFirewallRule)
+$hud = @($mine | Where-Object { $_.Group -eq 'HUD' })
+if ($hud.Count -eq 4 -and $mine.Count -eq 4) {
     Write-Host 'Firewall rules already in place.'
 } else {
     Write-Host 'Adding the firewall rules (Windows asks for permission)...'

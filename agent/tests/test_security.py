@@ -292,3 +292,12 @@ def test_adb_device_list_parsing():
         "DKJ9X18402G11428": "device", "emulator-5554": "offline"}
     assert parse_devices("") == {}
     assert _short("DKJ9X18402G11428") == "…1428"  # serials stay out of the log
+
+
+def test_single_instance_per_data_folder(tmp_path):
+    from hud import single
+
+    a, b = tmp_path / "a", tmp_path / "b"
+    assert single.acquire(a)
+    assert not single.acquire(a)  # a second HUD on the same data folder
+    assert single.acquire(b)  # a test agent with its own HUD_HOME

@@ -149,6 +149,23 @@ function placeFor(scr, type, o, prefer, skipId) {
 
 // --- loading and saving ------------------------------------------------------------------------------------------
 
+/** "1.2.3" > "1.2.0"? Missing parts count as 0. */
+function newer(a, b) {
+  const pa = String(a).split('.').map(Number), pb = String(b).split('.').map(Number);
+  for (let i = 0; i < 3; i++) {
+    const x = pa[i] || 0, y = pb[i] || 0;
+    if (x !== y) return x > y;
+  }
+  return false;
+}
+
+function showVersions() {
+  const v = S.info.version, app = S.phone?.appVersion;
+  const old = app && newer(app, v);
+  $('who').textContent = `${S.info.name} · HUD ${v}` + (old ? ` · the phone app (${app}) is newer: install the new HUD here` : '');
+  $('who').classList.toggle('warn', !!old);
+}
+
 async function load() {
   const [info, reg, layout, phone] = await Promise.all([
     api('GET', '/api/editor/info'), api('GET', '/api/editor/widgets'), api('GET', '/api/editor/layout'),
@@ -159,6 +176,7 @@ async function load() {
   S.reg = reg.data;
   S.byType = Object.fromEntries(S.reg.widgets.map((w) => [w.type, w]));
   S.phone = phone.data && phone.data.width ? phone.data : null;
+  showVersions();
   setDoc(layout.data);
   S.undo = [];
   if (S.editing !== 'shared' && !S.doc.machines[S.editing]) S.editing = 'shared';

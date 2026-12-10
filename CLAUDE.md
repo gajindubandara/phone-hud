@@ -13,12 +13,16 @@ data (clock, weather, music, processes, resources) from whichever computer is se
 
 ## Status
 
-**Phase 7 in progress (2026-12-10)**, laptop part committed (85a0745). Built and tested on the laptop with a simulated desktop (a
-second agent: `HUD_HOME` in a test folder, ports 47811/47813): switcher, selection rules, layout sync, USB watcher
-(`usb.py`, `"usb": false` turns it off), cable moves. `scripts\build-agent.ps1` → `dist\HUD-0.1.0.zip` (31 MB);
-Installed on the laptop with the zip's `install-agent.ps1` (`%LOCALAPPDATA%\HUD\app`, Startup shortcut, firewall group
-`HUD`); it now runs as `HUD.exe`, so don't start the source agent on 47801 alongside it. Left: the real desktop (Smart
-App Control, install, pair). The phone still has "Desktop (sim)" paired (forget it there).
+**Phase 8 in progress (2026-12-11), not committed; version 0.8.0.** Done on the laptop: single instance, versions +
+"update HUD" warning, README, pip-audit, security checklist, night dim/home timeout tested, bench on `HUD.exe` passes
+(`scripts\bench-agent.ps1 -Exe ...`, runs its own agent on 47831/47833). Firewall fix: install script blocks HUD on
+Public/Domain and its adb everywhere, and removes rules Windows' "Allow access?" prompt made. HUD 0.8.0 is installed
+on the laptop. Open: own APK signing key (ask: means reinstall + re-pair), the desktop (phase 7 install + budget
+check), then 1.0.0.
+
+**Phase 7** (laptop part committed, 85a0745): switcher, selection rules, layout sync, USB watcher (`usb.py`), packaging
+(`build-agent.ps1`, `install-agent.ps1`), editor in an Edge app window. The desktop is still to install and pair. The
+phone still has "Desktop (sim)" paired (forget it there).
 
 **Phase 6 done (2026-12-10)**, committed. The agent serves HTTPS (self-signed, `%APPDATA%\HUD\tls`, check code
 `C68C 0322`) on all networks (Wi-Fi access setting `wifi` in settings.json), needs a paired phone's key for everything

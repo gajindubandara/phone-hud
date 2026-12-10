@@ -44,7 +44,13 @@ class Link extends ChangeNotifier {
   static const watchEvery = Duration(seconds: 5);
   static const switchAfter = Duration(seconds: 8); // the selected one silent this long → the other one
   static const seenFor = Duration(seconds: 12); // a machine counts as on for this long after it answered
-  static const appVersion = '0.1.0';
+  static const appVersion = '0.8.0'; // keep equal to pubspec.yaml (a test checks)
+
+  /// The selected computer's HUD version (from `/api/info`), once connected.
+  String? agentVersion;
+
+  /// The selected computer runs a HUD older than this app: it should be updated (ROADMAP phase 8).
+  bool get agentOld => online && agentVersion != null && versionNewer(appVersion, agentVersion!);
 
   final Prefs prefs;
   final LayoutStore layout;
@@ -222,6 +228,7 @@ class Link extends ChangeNotifier {
         await layout.syncWith(c); // the first request that needs the key
         if (attempt != _attempt) return c.close();
         address = addr;
+        agentVersion = info['version'] as String?;
         if (addr != usbAddress && prefs.getString('addr.${m.id}') != addr) {
           await prefs.setString('addr.${m.id}', addr);
         }
@@ -479,4 +486,15 @@ class Link extends ChangeNotifier {
     finder.dispose();
     super.dispose();
   }
+}
+
+/// "1.2.3" newer than "1.2.0"? Missing or non-numeric parts count as 0.
+bool versionNewer(String a, String b) {
+  List<int> parts(String v) => [for (final p in v.split('+').first.split('.')) int.tryParse(p) ?? 0];
+  final pa = parts(a), pb = parts(b);
+  for (var i = 0; i < 3; i++) {
+    final x = i < pa.length ? pa[i] : 0, y = i < pb.length ? pb[i] : 0;
+    if (x != y) return x > y;
+  }
+  return false;
 }

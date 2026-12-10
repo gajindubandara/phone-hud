@@ -132,9 +132,14 @@ Limits: 5 wrong codes → pairing locked for 1 minute and the code is replaced; 
 - On the laptop (2026-12-10) the Wi-Fi is set to **Public** and an older firewall rule (not made by HUD) lets
   `python.exe` accept connections on Public networks, so the development agent is reachable on any Wi-Fi. HUD
   still needs a key for everything; `HUD.exe` (phase 7) gets its own Private-only rules.
-- `install-agent.ps1` adds two inbound rules in the group `HUD`, each limited to `HUD.exe` in
-  `%LOCALAPPDATA%\HUD\app`, the **Private** profile and one port (TCP 47801, UDP 47802). `uninstall-agent.ps1`
-  removes the group. They are the only changes that need an admin prompt.
+- `install-agent.ps1` adds four inbound rules in the group `HUD`: allow `HUD.exe` (in `%LOCALAPPDATA%\HUD\app`) on
+  the **Private** profile, one port each (TCP 47801, UDP 47802); block `HUD.exe` on Public and Domain; block HUD's
+  `adb.exe` on every profile (the USB tunnel runs on the computer's loopback, which the firewall doesn't filter).
+  `uninstall-agent.ps1` removes them. They are the only changes that need an admin prompt.
+- **Windows' "Allow access?" prompt** (found 2026-12-11): when a program listens and no rule covers the current
+  network, Windows asks, and *Allow* adds rules that open **Public** networks. That had happened for `HUD.exe` and its
+  `adb.exe` on the laptop (Public Wi-Fi). Now every profile has a rule, so Windows doesn't ask, and the install script
+  removes rules for programs in HUD's folder that aren't its own.
 - USB: the agent runs only `adb track-devices` and `adb -s <serial> reverse tcp:47801 tcp:47801`; the tunnel ends on
   the phone's `127.0.0.1`, so it adds no listener on the computer. The phone trusts what answers there only if its
   certificate is one it paired with. The bundled `adb` is Google's platform-tools copy; the build includes its
@@ -161,9 +166,11 @@ Automated (`pytest`, run in every phase from 6; `agent/tests/test_security.py`, 
 
 Manual, before version 1:
 
-- [ ] From another device on the Wi-Fi: `https://<pc>:47801/api/processes` without a key → `401`
-- [ ] From another device: `http://<pc>:47803/` → no answer
-- [ ] On a Public network: the phone cannot reach the agent
+- [x] From another device on the Wi-Fi: `https://<pc>:47801/api/processes` without a key → `401` (phase 8, the
+      phone's `curl`; a wrong key → `401` too)
+- [x] From another device: `http://<pc>:47803/` → no answer (phase 8)
+- [x] On a Public network: the phone cannot reach the agent (phase 8, after the firewall fix in §9; before it,
+      Windows' prompt had opened Public networks)
 - [x] Replace the agent's certificate → the phone refuses and asks to pair again (phase 6: "pair again"; back on the
       old certificate it reconnected by itself)
 - [x] Remove the phone in the editor → the phone shows "not paired" within seconds (phase 6: under 3 s)

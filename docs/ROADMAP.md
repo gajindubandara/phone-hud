@@ -237,12 +237,30 @@ Left for the desktop: Smart App Control, `install-agent.ps1`, pairing, the real 
 
 ## Phase 8: Version 1 polish
 
-- [ ] Night dim; home timeout; single instance of `HUD.exe`
-- [ ] Version shown in the tray, the editor and the phone; warning when the agent is older than the app
-- [ ] README with set-up steps
-- [ ] Pinned versions with hashes; `pip-audit` clean; `pubspec.lock` committed
-- [ ] Manual security checklist (SECURITY §11)
+- [x] Night dim; home timeout (both built in phase 5, tested now); single instance of `HUD.exe`
+- [x] Version shown in the tray, the editor and the phone; warning when the agent is older than the app
+- [x] README with set-up steps
+- [x] Pinned versions with hashes; `pip-audit` clean; `pubspec.lock` committed
+- [ ] Release APK signed with an own key (still Android's debug key; switching means reinstalling and re-pairing once)
+- [x] Manual security checklist (SECURITY §11)
 - [ ] Final budget check on both computers and the phone (PERFORMANCE §4); results written here
+
+**Results so far (2026-12-11, laptop):**
+
+| Check | Result |
+|---|---|
+| Single instance | ✓ a second `HUD.exe` opens the running one's editor window and exits (one mutex per data folder, so test agents with their own `HUD_HOME` still run) |
+| Versions | ✓ editor header "gaji-lap · HUD 0.1.0", warning when the phone app is newer (tested with a faked 0.2.0); phone Settings shows both, status line "update HUD" when the computer's is older (Dart tests) |
+| Dependencies | ✓ `pip-audit`: no known vulnerabilities (runtime and dev); Flutter direct packages up to date |
+| Bench, `HUD.exe`, every topic, 5 min | ✓ PASS: CPU 0.11 % average (0.35 % peak 5 s), 87 MB working set (≤ 90), 56 MB private, 12 threads (4 HUD's own), 3.0 KB/s |
+| Bench script | it had not worked since phase 6 (plain HTTP, no key): now pairs itself, runs its own agent in a throwaway data folder on 47831/47833, `-Exe` for `HUD.exe` |
+| Night dim | ✓ turned on in the editor at 00:24 (window 23:00–07:00) → HUD's window brightness `sbrt=0.1` within seconds; off again → system brightness |
+| Home timeout | ✓ 15 s: from the Resources screen back on Home 15 s after the last touch |
+| "update HUD" | ✓ app 0.8.0 with HUD 0.1.0 → "gaji-lap · USB · update HUD", amber dot; HUD updated to 0.8.0 (no admin prompt) → warning gone |
+| Security checks from another device (the phone's `curl` over Wi-Fi) | ✓ `/api/processes` without a key and with a wrong key → 401; editor port → no answer; `HUD.exe` on the Public network → no answer (a development agent with the old `python.exe` rule answered `/api/info` only) |
+| Phone | release APK 15.8 MB; 70 MB PSS on Home (phase 6: 84 MB) |
+| Versions | agent and app now 0.8.0 (1.0.0 when version 1 is finished) |
+| Firewall | ✗ → fixed: Windows' "Allow access?" prompt had added rules opening `HUD.exe` and its `adb.exe` on **Public** networks. The install script now removes them, blocks `HUD.exe` on Public/Domain and HUD's `adb` everywhere (SECURITY §9); laptop re-installed, only HUD's 4 rules left |
 
 ## Backlog
 

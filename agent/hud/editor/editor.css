@@ -111,3 +111,5 @@ table.diag { border-collapse: collapse; width: 100%; font-size: 12px; }
 table.diag td, table.diag th { border-bottom: 1px solid var(--line); padding: 3px 6px; text-align: right; }
 table.diag td:first-child, table.diag th:first-child { text-align: left; }
 #dlg-diag { width: 620px; }
+
+#who.warn { color: var(--warn); }

@@ -105,6 +105,14 @@ class _SettingsPageState extends State<SettingsPage> {
             (_, LinkState.offline) => 'Not connected',
           }),
           _info('Computer', link.machineId == null ? '—' : hud.layout.machineName(link.machineId)),
+          _info('Versions', 'app ${Link.appVersion}'
+              '${link.agentVersion == null ? '' : ' · HUD on the computer ${link.agentVersion}'}'),
+          if (link.agentOld)
+            const Padding(
+              padding: EdgeInsets.only(bottom: 8),
+              child: Text('HUD on this computer is older than the app: install the new HUD zip there.',
+                  style: TextStyle(color: warnColor)),
+            ),
           if (link.lastError != null && !link.online) _info('Last problem', link.lastError!),
           _info('Shared screens revision', '${hud.layout.shared?['revision'] ?? '—'}'),
           const SizedBox(height: 16),
