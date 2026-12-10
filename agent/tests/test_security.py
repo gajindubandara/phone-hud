@@ -288,10 +288,10 @@ def test_probe_gets_an_answer_over_udp():
 def test_adb_device_list_parsing():
     from hud.usb import _short, parse_devices
 
-    assert parse_devices("DKJ9X18402G11428\tdevice\nemulator-5554\toffline\n") == {
-        "DKJ9X18402G11428": "device", "emulator-5554": "offline"}
+    assert parse_devices("ABCD1234EFGH5678\tdevice\nemulator-5554\toffline\n") == {
+        "ABCD1234EFGH5678": "device", "emulator-5554": "offline"}
     assert parse_devices("") == {}
-    assert _short("DKJ9X18402G11428") == "…1428"  # serials stay out of the log
+    assert _short("ABCD1234EFGH5678") == "…5678"  # serials stay out of the log
 
 
 def test_single_instance_per_data_folder(tmp_path):
