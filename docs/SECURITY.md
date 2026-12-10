@@ -32,22 +32,30 @@ someone with your unlocked computer.
    fingerprint, e.g. `A1B2 C3D4`); the tray / editor shows the same. You compare them, then type the 6-digit code.
 4. `POST /api/pair {code, device}` → the agent answers with a 256-bit key (`secrets.token_urlsafe(32)`) and saves
    only its SHA-256 hash, the device name and the pairing date.
-5. The phone stores the key and the certificate fingerprint in `flutter_secure_storage` (Android Keystore).
+5. The phone stores the key and the certificate fingerprint sealed with AES-GCM under a key kept in Android's
+   Keystore (`MainActivity.kt`; own code instead of `flutter_secure_storage`, same protection, no plugin).
+
+How it's built (phase 6, `auth.py`): the code is compared with `hmac.compare_digest`; a wrong code → `401`, the 5th
+→ pairing locked (`429`) and a new code; pairing closed → `403`; 4 phones already → `409`. The code and keys are
+never logged. `phones.json` (hashes, names, dates) gets the same user-only ACL as the private key. The tray's *Pair a
+phone…* opens the editor's *Phones & pairing* dialog with pairing open; it shows the code, the check code and a
+countdown, and lists the paired phones with *Remove*.
 
 Limits: 5 wrong codes → pairing locked for 1 minute and the code is replaced; at most 4 paired phones.
 
 ## 3. Keys and requests
 
-- Every request except `GET /api/info` and `POST /api/pair` needs `Authorization: Bearer <key>`.
+- Every request except `GET /api/info` and `POST /api/pair` needs `Authorization: Bearer <key>`; without it → `401`
+  with `WWW-Authenticate: Bearer`, before the route is looked at (so unknown paths also say `401`).
 - The agent hashes the presented key and compares with `hmac.compare_digest` (no timing leaks).
-- 20 failed key checks from one address in a minute → that address is ignored for 5 minutes.
+- 20 failed key checks from one address in a minute → that address gets `429` for 5 minutes, even with a right key.
 - Keys never appear in logs, error messages, the editor or the layout file.
 - Removing a phone (editor or tray) deletes its hash; its open stream is closed at once.
 - `GET /api/info` reveals only the machine id, name, version and layout revisions.
-- Every request on the phone listener is also refused if its `Host` is not this computer (`127.0.0.1`,
-  `localhost`; the LAN address from phase 4) or if it carries an `Origin` from another site. A web page in a
-  browser on the computer therefore can't reach the agent through DNS rebinding or a cross-site form (in place
-  from phase 1, before keys exist).
+- Every request on the phone listener is also refused if its `Host` is not one of this computer's addresses
+  (`421`; the list is read again at most every 30 s when an unknown one turns up) or if it carries **any** `Origin`
+  header (`403`: the phone app never sends one, a web page always does on a POST). A web page in a browser on the
+  computer therefore can't reach the agent through DNS rebinding or a cross-site form, key or not.
 
 ## 4. Encryption (HTTPS with a pinned certificate)
 
@@ -60,10 +68,13 @@ Limits: 5 wrong codes → pairing locked for 1 minute and the code is replaced; 
 - The editor is plain HTTP on `127.0.0.1` only (the browser would warn about a self-signed certificate; traffic
   never leaves the computer). Implemented as a second listener: `127.0.0.1:47803` for the editor, so the network
   listener has no editor routes at all.
-- The phone's Android network security config **forbids cleartext** traffic; Open-Meteo is HTTPS.
-  *Until phase 6* (pairing and HTTPS), cleartext is allowed only to `127.0.0.1` / `localhost`
-  (`res/xml/network_security_config.xml`): the phone reaches the agent over USB with `adb reverse tcp:47801
-  tcp:47801`, so the traffic stays inside the cable and the agent stays on loopback. Phase 6 removes that exception.
+- The phone's Android network security config **forbids cleartext** traffic everywhere (the phase 4 exception for
+  `127.0.0.1` was removed in phase 6); Open-Meteo is HTTPS.
+- How it's built (phase 6): `tls.py` reads the certificate on every start with the standard `ssl` module and imports
+  `cryptography` only to make one. The phone's `agent_client.dart` uses a Dart `HttpClient` with an **empty** trust
+  store, so every certificate goes to `badCertificateCallback`, which accepts only the pinned SHA-256. While
+  pairing, the first certificate seen is pinned for that connection, so the code is sent to the same computer
+  whose check code was shown. A refused certificate never reaches HTTP: the key is not sent.
 - New certificate (e.g. after deleting `tls\`): every phone must pair again. Shown clearly in the tray.
 
 ## 5. The editor
@@ -116,18 +127,24 @@ Limits: 5 wrong codes → pairing locked for 1 minute and the code is replaced; 
 - Network listener: TCP 47801 (HTTPS) and UDP 47802 (discovery), with firewall rules for **Private** networks only.
 - Editor listener: `127.0.0.1:47803` only.
 - Setting **Wi-Fi access: off** makes the agent listen on `127.0.0.1` only (USB-only use) and stop the beacon.
-- The discovery beacon contains only `app`, `id`, `name`, `port`, `v`.
+- The discovery beacon contains only `app`, `id`, `name`, `port`, `v`. Probes get at most one answer per address
+  per second; packets over 512 bytes are ignored.
+- On the laptop (2026-12-10) the Wi-Fi is set to **Public** and an older firewall rule (not made by HUD) lets
+  `python.exe` accept connections on Public networks, so the development agent is reachable on any Wi-Fi. HUD
+  still needs a key for everything; `HUD.exe` (phase 7) gets its own Private-only rules.
 
 ## 10. Phone app
 
 - Permissions: `INTERNET`, `ACCESS_NETWORK_STATE`, `CHANGE_WIFI_MULTICAST_STATE`. Nothing else.
-- Keys and fingerprints in `flutter_secure_storage`; layout and weather caches in the app's private folder.
+- Keys and fingerprints sealed with an Android Keystore key (`MainActivity.kt`); layout and weather caches in the
+  app's private folder.
 - `android:allowBackup="false"`, so keys don't go to cloud backups.
 - Release builds are obfuscated (`--obfuscate`).
 
 ## 11. Security checks
 
-Automated (`pytest`, run in every phase from 6):
+Automated (`pytest`, run in every phase from 6; `agent/tests/test_security.py`, 19 tests, plus the editor's in
+`test_editor.py`):
 
 - requests without a key, with a wrong key, with a removed phone's key → `401`
 - pairing closed → `403`; wrong code ×5 → lock-out; code reuse → refused
@@ -140,6 +157,7 @@ Manual, before version 1:
 - [ ] From another device on the Wi-Fi: `https://<pc>:47801/api/processes` without a key → `401`
 - [ ] From another device: `http://<pc>:47803/` → no answer
 - [ ] On a Public network: the phone cannot reach the agent
-- [ ] Replace the agent's certificate → the phone refuses and asks to pair again
-- [ ] Remove the phone in the editor → the phone shows "not paired" within seconds
-- [ ] `hud.log` contains no keys or codes
+- [x] Replace the agent's certificate → the phone refuses and asks to pair again (phase 6: "pair again"; back on the
+      old certificate it reconnected by itself)
+- [x] Remove the phone in the editor → the phone shows "not paired" within seconds (phase 6: under 3 s)
+- [x] `hud.log` contains no keys or codes (phase 6)

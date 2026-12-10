@@ -5,9 +5,11 @@ import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
 
+import '../connection/link.dart';
 import '../data/topics.dart';
 import '../layout/layout_sync.dart';
 import '../widgets/common.dart';
+import 'pair_page.dart';
 import 'screen_view.dart';
 import 'settings_page.dart';
 
@@ -53,6 +55,8 @@ class _HudPageState extends State<HudPage> {
 
   void _openSettings() =>
       Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const SettingsPage()));
+
+  void _openPairing() => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const PairPage()));
 
   @override
   Widget build(BuildContext context) {
@@ -136,9 +140,11 @@ class _HudPageState extends State<HudPage> {
 
   Widget _waiting(Hud hud) {
     final link = hud.link;
-    final text = switch (link.state) {
-      LinkState.connecting => 'Connecting to ${link.address}…',
-      _ => 'No computer yet.\nConnect the phone by USB and start HUD on the computer.',
+    final text = switch ((link.problem, link.state)) {
+      (LinkProblem.notPaired, _) => 'Not paired with a computer yet.',
+      (LinkProblem.identityChanged, _) => "${link.machine?.name ?? 'The computer'}'s identity changed: pair again.",
+      (_, LinkState.connecting) => 'Connecting to ${link.machine?.name ?? 'the computer'}…',
+      _ => 'Looking for ${link.machine?.name ?? 'the computer'}…\nIs HUD running on it?',
     };
     return Center(
       child: Padding(
@@ -148,6 +154,8 @@ class _HudPageState extends State<HudPage> {
           const SizedBox(height: 16),
           Text(text, textAlign: TextAlign.center, style: const TextStyle(color: softText, fontSize: 16)),
           const SizedBox(height: 16),
+          if (link.problem != LinkProblem.none)
+            FilledButton(onPressed: _openPairing, child: const Text('Pair with a computer')),
           TextButton(onPressed: _openSettings, child: const Text('Settings')),
         ]),
       ),

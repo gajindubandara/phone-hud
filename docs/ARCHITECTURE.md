@@ -113,11 +113,12 @@ thread with its own asyncio loop; providers, discovery and USB watching are task
 | HTTP and the event stream | `http` |
 | Weather | Open-Meteo forecast API (no key) |
 | Wi-Fi discovery | built-in `dart:io` `RawDatagramSocket` |
-| Stored keys | `flutter_secure_storage` |
+| Certificate pin | `crypto` (SHA-256), Dart `HttpClient` with an empty trust store |
+| Stored keys | AES-GCM with an Android Keystore key, in `MainActivity.kt` (no plugin) |
 | Settings | a small JSON file in the app's folder (`prefs.dart`) |
 | Layout document and caches | JSON files in the app's folder (path from `MainActivity.kt`) |
 | Keep the screen on | `FLAG_KEEP_SCREEN_ON` in `MainActivity.kt` |
-| Night dim | `screen_brightness` |
+| Night dim | the window's brightness, set in `MainActivity.kt` |
 | Line charts, core bars | built-in `CustomPainter` (`widgets/common.dart`) |
 | State | built-in `ChangeNotifier`, one per topic |
 
@@ -170,7 +171,6 @@ hud/
 │   │   ├── settings.py
 │   │   ├── pool.py                  the 2-thread pool for blocking calls
 │   │   ├── diagnostics.py           HUD's own CPU, RAM, threads
-│   │   ├── devpage.html             live-data test page (only with --dev)
 │   │   └── editor/                  index.html, editor.css, editor.js, vendor/gridstack/
 │   └── tests/
 ├── app/                             Flutter
@@ -180,15 +180,16 @@ hud/
 │   │   ├── main.dart                start, full screen, rotation, pause when hidden
 │   │   ├── platform.dart, prefs.dart  app folder (from MainActivity.kt), the phone's own settings
 │   │   ├── frame_stats.dart         profile builds only: frame times to logcat (HUDSTAT)
-│   │   ├── connection/              agent_client.dart (HTTP + event stream), link.dart (connect, sync, stream,
-│   │   │                            reconnect); later finder.dart, pairings.dart, machines.dart
+│   │   ├── connection/              agent_client.dart (pinned HTTPS + event stream), link.dart (find, connect,
+│   │   │                            sync, stream, reconnect), finder.dart (beacons, probes), secrets.dart (paired
+│   │   │                            computers, sealed)
 │   │   ├── layout/                  layout_store.dart (cache, merge, shared + machine screens), layout_sync.dart,
 │   │   │                            widget_registry.dart, size_class.dart
 │   │   ├── data/                    topics.dart (patches, 60-point histories), weather.dart
 │   │   ├── widgets/                 common.dart, registry.dart, clock, switcher, weather_tile, music,
 │   │   │                            process_list, resources (CPU, Memory, GPU, Temperatures, Disks, Network, Battery)
-│   │   └── ui/                      hud_page.dart (PageView), screen_view.dart (grid), settings_page.dart;
-│   │                                later pair_dialog.dart
+│   │   └── ui/                      hud_page.dart (PageView), screen_view.dart (grid), settings_page.dart,
+│   │                                pair_page.dart
 │   ├── test/                        layout_test.dart (merge rules as the agent, size classes, patches)
 │   └── android/app/src/main/kotlin/.../MainActivity.kt   keep screen on, app folder; later MulticastLock
 └── scripts/

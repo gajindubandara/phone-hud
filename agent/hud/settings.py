@@ -29,6 +29,7 @@ def log_dir() -> Path:
 class Settings:
     id: str
     name: str
+    wifi: bool = True  # False: listen on 127.0.0.1 only (USB) and send no beacon (SECURITY §9)
 
 
 def load() -> Settings:
@@ -36,7 +37,7 @@ def load() -> Settings:
     path = data_dir() / "settings.json"
     try:
         raw = json.loads(path.read_text(encoding="utf-8"))
-        return Settings(id=str(raw["id"]), name=str(raw["name"]))
+        return Settings(id=str(raw["id"]), name=str(raw["name"]), wifi=raw.get("wifi", True) is not False)
     except FileNotFoundError:
         pass
     except (ValueError, KeyError, TypeError) as e:

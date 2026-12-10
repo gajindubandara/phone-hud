@@ -13,17 +13,19 @@ data (clock, weather, music, processes, resources) from whichever computer is se
 
 ## Status
 
-**Phase 5 done (2026-12-10)**, committed. Screen editor at `http://127.0.0.1:47803/editor/` (tray: *Edit
-screens…*), served by `agent/hud/editor_server.py` in the same event loop as the phone listener; GridStack 14.1.1
-vendored. Saves reach the phone in ~0.5 s in both orientations. The phone sends its size (`/api/phone/hello`) and
-applies night dim. 84 agent tests + 7 Dart tests. The agent caches the editor files: restart it after editing them.
-Browser tests use Playwright (Edge) with in-page synthetic mouse events (a real-mouse drag freezes headless GridStack).
+**Phase 6 done (2026-12-10)**, committed. The agent serves HTTPS (self-signed, `%APPDATA%\HUD\tls`, check code
+`C68C 0322`) on all networks (Wi-Fi access setting `wifi` in settings.json), needs a paired phone's key for everything
+but `/api/info` and `/api/pair`, and sends a UDP beacon. Pairing: editor *Phones & pairing* (tray *Pair a phone…*).
+The phone finds computers by beacon or by probing its /24 directly (this Wi-Fi repeater drops broadcasts), pins the
+certificate, keeps keys sealed with a Keystore key. The phone is paired with the laptop (`ATU-L31`). 103 agent
+tests + 9 Dart tests. Test helpers: `tests/conftest.py: pair()`; the editor API needs the page token.
 
-Phase 4 (committed): Flutter app in `app/` over USB (`adb reverse tcp:47801 tcp:47801`, agent on 127.0.0.1 until
-phase 6). Huawei: 110 MB RAM, 1.1–1.4 s start, APK 15.6 MB, swiping ≈ 60 fps. Build with `scripts/build-app.ps1`;
-phone tests read `HUDSTAT` lines (profile builds) from logcat. App id `dev.hud.hud`. Live temperatures
-(LibreHardwareMonitor, skipped by the user) and NVIDIA readings are still untested. Next: phase 6 (pairing,
-discovery, HTTPS), only when the user asks.
+Earlier: editor (phase 5) at `http://127.0.0.1:47803/editor/`; GridStack 14.1.1 vendored; the agent caches the
+editor files (restart after editing them); browser tests use Playwright (Edge) with in-page synthetic mouse events.
+Phone app in `app/`; build with `scripts/build-app.ps1` (`-Install`); app id `dev.hud.hud`; phone tests read
+`HUDSTAT` lines (profile builds) from logcat. Laptop Wi-Fi is a Public network with an old python.exe firewall rule
+(SECURITY §9). Live temperatures and NVIDIA readings still untested. Next: phase 7 (packaging, second machine, USB,
+sync), only when the user asks.
 
 Tick the boxes in the roadmap as work gets done, and update this Status section at the end of each phase.
 

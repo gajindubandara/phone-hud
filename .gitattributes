@@ -1,0 +1,2 @@
+# Vendored files keep their exact bytes, so the SHA-256 values in VERSION still match after a checkout.
+agent/hud/editor/vendor/** -text

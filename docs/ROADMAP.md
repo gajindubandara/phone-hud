@@ -169,16 +169,34 @@ and editor requests from another device or with a foreign `Host` are refused.
 
 ## Phase 6: Pairing, discovery and HTTPS
 
-- [ ] `tls.py`: self-signed certificate on first start; HTTPS on 47801; the phone pins the fingerprint (SECURITY §4)
-- [ ] `auth.py`: pairing window opened from the tray/editor, codes, certificate check code, keys, lock-outs, rate
+- [x] `tls.py`: self-signed certificate on first start; HTTPS on 47801; the phone pins the fingerprint (SECURITY §4)
+- [x] `auth.py`: pairing window opened from the tray/editor, codes, certificate check code, keys, lock-outs, rate
       limits (SECURITY §2–3)
-- [ ] Input limits and strict validation on every endpoint (SECURITY §6); end-process log lines (SECURITY §7)
-- [ ] Automated security tests (SECURITY §11)
-- [ ] `discovery.py`; `finder.dart` + the MulticastLock channel
-- [ ] Pairing dialog on the phone; the temporary IP field moves to an "advanced" setting
+- [x] Input limits and strict validation on every endpoint (SECURITY §6); end-process log lines (SECURITY §7)
+- [x] Automated security tests (SECURITY §11)
+- [x] `discovery.py`; `finder.dart` + the MulticastLock channel
+- [x] Pairing dialog on the phone; the temporary IP field moves to an "advanced" setting
+- [x] *Added:* the phone also probes every address of its /24 network directly (the Wi-Fi repeater drops
+      broadcasts); the editor's *Phones & pairing* dialog (tray *Pair a phone…* opens it); keys sealed with an
+      Android Keystore key instead of `flutter_secure_storage`; the `/dev` page removed
 
 **Done when:** a freshly installed app finds the laptop, pairs with a code over HTTPS, requests without the key get
 `401`, a replaced certificate is refused by the phone, and all security tests pass.
+
+**Phase 6 results** (2026-12-10, laptop agent, Huawei on the same Wi-Fi and over USB):
+
+| Check | Result |
+|---|---|
+| Freshly installed app finds the laptop | ✓ "gaji-lap 192.168.1.4" on the pairing page within seconds, through the direct probe: this Wi-Fi (a repeater) drops broadcasts both ways, direct packets pass |
+| Pairs with a code over HTTPS | ✓ check code `C68C 0322` the same on the phone and in the editor; code typed → "gaji-lap · Wi-Fi" with live data; again through the editor dialog |
+| Requests without the key | ✓ `401` (`curl` to `https://192.168.1.4:47801/api/layout`); `http://192.168.1.4:47803` refused |
+| Replaced certificate | ✓ phone shows "pair again", sends nothing; original certificate back → reconnects by itself |
+| Phone removed in the editor | ✓ "not paired" on the phone in under 3 s |
+| USB | ✓ HTTPS through `adb reverse`, "gaji-lap · USB"; the key survives an app restart (Keystore) |
+| Security tests | ✓ 19 new (`test_security.py`); 103 agent tests in all; 9 Dart tests |
+| Agent | 55 MB after start; 69 MB working set / 45 MB private, 7 threads, 0.15 % CPU while streaming processes over TLS |
+| Phone | release APK 15.8 MB (≤ 16); 84 MB PSS (release build) |
+| Found on the way | uvicorn closes idle connections after 5 s while the phone kept them 30 s, so the first pairing failed ("connection closed before full header"): agent keep-alive now 65 s |
 
 ## Phase 7: Packaging, second machine, USB, sync
 

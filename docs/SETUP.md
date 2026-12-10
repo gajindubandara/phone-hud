@@ -29,7 +29,7 @@ The list lives in `agent/requirements.in`; `requirements.txt` holds exact versio
 |---|---|
 | 1 (pinned 2026-12-10) | `starlette` 1.10, `pydantic` 2.14, `uvicorn` 0.56, `psutil` 7.2, `pywin32` 312, `nvidia-ml-py` 13.615, `pystray` 0.19, `Pillow` 13.0 |
 | 2 (pinned 2026-12-10) | `winrt-runtime` 4.2, `winrt-Windows.Foundation`, `winrt-Windows.Media.Control`, `winrt-Windows.Storage.Streams` (10.0.28000), `pycaw` 20260927, `comtypes` 1.5 |
-| 6 | `cryptography` |
+| 6 (pinned 2026-12-10) | `cryptography` 51.0 (with `cffi`, `pycparser`) |
 
 `agent/requirements-dev.in` (never shipped): `pytest`, `pip-audit`, `pip-tools`, `httpx` (for Starlette's test
 client); `pyinstaller` from phase 7 (`nuitka` only if needed).
@@ -44,11 +44,10 @@ GridStack.js (MIT), downloaded once into `agent/hud/editor/vendor/gridstack/`. N
 dependencies:
   http:                     # phase 4
   material_ui:              # phase 4 (Flutter 3.50's Material library, from the template)
-  flutter_secure_storage:   # phase 6
-  screen_brightness:        # night dim, later
+  crypto:                   # phase 6: SHA-256 of the computer's certificate (the pin)
 ```
 
-Settings, the app's folder and keeping the screen on need no package ([ARCHITECTURE.md](ARCHITECTURE.md)); charts
+Settings, the app's folder, keeping the screen on, night dim and the sealed key store need no package ([ARCHITECTURE.md](ARCHITECTURE.md)); charts
 are drawn with `CustomPainter`.
 
 Build: `.\scripts\build-app.ps1` (copies `shared/widgets.json` into `app/assets/`, builds the arm64 release APK,

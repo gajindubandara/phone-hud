@@ -17,10 +17,15 @@ Security details for everything below: [SECURITY.md](SECURITY.md).
 1. Each agent sends a small UDP broadcast every 3 seconds on port 47802:
    `{"app":"hud","id":"<agent id>","name":"Desktop","port":47801,"v":1}`
 2. The phone also sends a probe broadcast when the app opens; every agent answers at once.
-3. The phone remembers each machine's last address and tries it directly if broadcasts are blocked (some routers and
-   EMUI do this). A manual IP field in the phone's settings is the last resort.
-4. Android delivers broadcasts reliably only to an app holding a `WifiManager.MulticastLock`: `MainActivity.kt` has
-   a tiny platform channel (`acquire` / `release`), used only while the app is on screen.
+3. Some networks drop broadcasts in both directions (the user's Wi-Fi repeater does: found 2026-12-10), while direct
+   packets pass. So the phone's probe also goes **directly to every address of its /24 Wi-Fi network** (254 packets
+   of 23 bytes), at most every 30 s and only while looking (pairing page open, or the selected computer not
+   answering); a computer found that way is asked again every few seconds while the page is open.
+4. The phone remembers each machine's last address and tries it directly. A typed address (phone settings →
+   *Advanced*) is the last resort. Order of tries when connecting: USB (`127.0.0.1:47801`), the address from the
+   beacon, the last address, the typed one; the `id` in `/api/info` must match.
+5. Android delivers broadcasts reliably only to an app holding a `WifiManager.MulticastLock`: `MainActivity.kt` holds
+   it only while the app is on screen.
 
 The `id` is a random value the agent creates once and saves, so the phone recognises a machine when its IP changes.
 
@@ -72,14 +77,18 @@ Selected machine stops answering for 10 s
 
 The agent can end processes, so nothing works until a phone is paired. Full rules: [SECURITY.md](SECURITY.md).
 
-1. On the computer, choose *Pair a phone* (tray or editor). Pairing stays open for 2 minutes.
-2. The phone finds the machine; the user taps **Pair**.
+1. On the computer, choose *Pair a phone…* (tray: opens the editor's *Phones & pairing* dialog with pairing open).
+   Pairing stays open for 2 minutes.
+2. On the phone: tap the "not paired" status line (or long press → settings → *Pair with a computer*); pick the
+   computer found on Wi-Fi, *Over the USB cable*, or type its address.
 3. Both screens show the computer's **certificate check code** (`A1B2 C3D4`); you check they match.
 4. The computer shows a **6-digit code**; you type it on the phone.
 5. The phone receives a personal **key** and remembers the computer's **certificate**. From then on every request is
    encrypted (HTTPS) and carries the key; a phone without a valid key gets `401`.
 
-- The editor and tray list paired phones and can remove one; its key stops working at once.
+- The editor lists paired phones and can remove one; its key stops working at once and the phone shows "not paired"
+  within seconds (its stream is closed). A changed certificate shows "pair again" on the phone.
+- The agent keeps idle connections 65 s, the phone 30 s, so the phone never reuses a connection the agent closed.
 - Firewall rules: **Private** networks only, TCP 47801 and UDP 47802.
 
 ## 6. Layout sync

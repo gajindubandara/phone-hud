@@ -1,6 +1,7 @@
 # Runtime packages for the HUD agent. Pinned with hashes into requirements.txt by:
 #   .venv\Scripts\pip-compile --generate-hashes --allow-unsafe requirements.in
-# Phase 6 adds: cryptography.
+# Phase 6: the self-signed HTTPS certificate (only imported when one is created)
+cryptography
 starlette
 pydantic
 uvicorn

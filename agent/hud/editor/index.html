@@ -50,6 +50,7 @@
 <footer>
   <button id="open-weather" type="button">Weather location</button>
   <button id="open-phone" type="button">Phone options</button>
+  <button id="open-pair" type="button">Phones &amp; pairing</button>
   <a id="export" href="/api/editor/export" download="hud-layout.json">Export</a>
   <button id="import" type="button">Import…</button>
   <button id="open-diag" type="button">Diagnostics</button>
@@ -87,6 +88,15 @@
   </div>
   <p class="muted small">A rotation chosen on the phone itself (long press → settings) wins over this one.</p>
   <div class="row end"><button type="button" class="close primary">Done</button></div>
+</dialog>
+
+<dialog id="dlg-pair">
+  <h3>Phones &amp; pairing</h3>
+  <div id="pr-window"></div>
+  <h4>Paired phones</h4>
+  <ul id="pr-phones" class="pick"></ul>
+  <p class="muted small">Removing a phone stops its key at once; it then has to pair again. At most 4 phones.</p>
+  <div class="row end"><button type="button" class="close primary">Close</button></div>
 </dialog>
 
 <dialog id="dlg-diag">

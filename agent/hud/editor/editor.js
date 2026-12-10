@@ -758,6 +758,55 @@ function openDiag() {
   $('dlg-diag').showModal();
 }
 
+// --- pairing (SECURITY §2) ------------------------------------------------------------------------------------------
+
+let pairTimer = null;
+function fmtTime(t) { return t ? new Date(t * 1000).toLocaleString() : 'never'; }
+
+async function refreshPair() {
+  const [p, ph] = await Promise.all([api('GET', '/api/editor/pairing'), api('GET', '/api/editor/phones')]);
+  const box = $('pr-window');
+  if (!p.ok) { fill(box, h('p', { class: 'muted', text: 'HUD did not answer.' })); return; }
+  const s = p.data;
+  const check = h('p', {}, 'Certificate check code: ', h('strong', { class: 'code', text: s.checkCode ?? '—' }),
+    h('span', { class: 'muted small', text: '  (the phone shows the same; if not, don\'t pair)' }));
+  if (s.open) {
+    fill(box,
+      h('p', { text: 'On the phone: long press → settings → Pair with a computer, pick this computer, and type:' }),
+      h('p', { class: 'pair-code', text: s.lockedSeconds ? '······' : `${s.code.slice(0, 3)} ${s.code.slice(3)}` }),
+      s.lockedSeconds ? h('p', { class: 'note', text: `Too many wrong codes: wait ${s.lockedSeconds} s for a new code.` }) : null,
+      check,
+      h('div', { class: 'row' }, h('span', { class: 'muted', text: `Open for ${s.secondsLeft} s more, for one phone.` }),
+        h('span', { class: 'grow' }),
+        h('button', { type: 'button', text: 'Stop pairing', onclick: async () => { await api('POST', '/api/editor/pairing/close'); refreshPair(); } })));
+  } else {
+    fill(box,
+      s.lastPaired ? h('p', { class: 'ok', text: `Paired: ${s.lastPaired}.` }) : null,
+      h('p', { class: 'muted', text: 'Pairing is closed. Open it for 2 minutes to pair one phone.' }),
+      check,
+      h('div', { class: 'row' }, h('button', { type: 'button', class: 'primary', text: 'Pair a phone', disabled: s.phones >= s.maxPhones,
+        onclick: async () => { await api('POST', '/api/editor/pairing/open'); refreshPair(); } })));
+  }
+  const phones = ph.ok ? ph.data.phones : [];
+  fill($('pr-phones'), ...(phones.length ? phones.map((x) => h('li', {},
+    h('span', { text: x.name }),
+    h('span', { class: 'muted small', text: `  paired ${fmtTime(x.paired)} · last seen ${fmtTime(x.seen)}` }),
+    h('span', { class: 'grow' }),
+    h('button', { type: 'button', class: 'danger', text: 'Remove', onclick: async () => {
+      if (!confirm(`Remove ${x.name}? It stops working at once and must pair again.`)) return;
+      await api('DELETE', `/api/editor/phones/${encodeURIComponent(x.id)}`);
+      refreshPair();
+    } }))) : [h('li', { class: 'muted', text: 'None yet.' })]));
+}
+
+async function openPair(start = false) {
+  if (start) await api('POST', '/api/editor/pairing/open');
+  refreshPair();
+  clearInterval(pairTimer);
+  pairTimer = setInterval(refreshPair, 1000);
+  if (!$('dlg-pair').open) $('dlg-pair').showModal();
+}
+
 async function importFile(file) {
   if (!file) return;
   if (file.size > 1024 * 1024) { msg('That file is over 1 MB: not a HUD layout.', true); return; }
@@ -808,6 +857,8 @@ function wire() {
   for (const id of ['p-rotation', 'p-home', 'p-dim', 'p-from', 'p-to', 'p-bright']) $(id).addEventListener('change', phoneChanged);
   $('p-bright').addEventListener('input', () => { $('p-bright-v').textContent = $('p-bright').value; });
   $('open-diag').addEventListener('click', openDiag);
+  $('open-pair').addEventListener('click', () => openPair());
+  $('dlg-pair').addEventListener('close', () => { clearInterval(pairTimer); pairTimer = null; });
   $('dlg-diag').addEventListener('close', () => { clearInterval(diagTimer); diagTimer = null; });
   for (const d of document.querySelectorAll('dialog')) d.querySelector('.close')?.addEventListener('click', () => d.close());
   $('import').addEventListener('click', () => $('import-file').click());
@@ -827,3 +878,5 @@ function wire() {
 installRenderer();
 wire();
 load();
+// The tray's "Pair a phone…" opens the editor at #pair: open pairing straight away.
+if (location.hash === '#pair') { history.replaceState(null, '', location.pathname); openPair(true); }

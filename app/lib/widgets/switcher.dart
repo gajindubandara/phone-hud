@@ -1,9 +1,11 @@
-// Machine switcher. Buttons per machine come with discovery and the second machine (phase 6); with one machine
-// it is a status line (`● Laptop · USB`) or nothing, as set.
+// Machine switcher. Buttons per machine come with the second machine (phase 7); with one machine it is a status
+// line (`● Laptop · USB`) or nothing, as set.
 
 import 'package:material_ui/material_ui.dart';
 
+import '../connection/link.dart';
 import '../data/topics.dart';
+import '../ui/pair_page.dart';
 import 'common.dart';
 
 class SwitcherWidget extends StatelessWidget {
@@ -18,17 +20,19 @@ class SwitcherWidget extends StatelessWidget {
       listenable: Listenable.merge([link, hud.layout]),
       builder: (context, _) {
         if (cell.settings['whenOne'] == 'hide' && link.online) return const SizedBox.shrink();
-        final (color, word) = switch (link.state) {
-          LinkState.online => (okColor, null),
-          LinkState.connecting => (upColor, 'connecting'),
-          LinkState.offline => (dimText, 'offline'),
+        final (color, word) = switch ((link.problem, link.state)) {
+          (LinkProblem.notPaired, _) => (warnColor, 'not paired'),
+          (LinkProblem.identityChanged, _) => (warnColor, 'pair again'),
+          (_, LinkState.online) => (okColor, null),
+          (_, LinkState.connecting) => (upColor, 'connecting'),
+          (_, LinkState.offline) => (dimText, 'offline'),
         };
-        final how = link.address.startsWith('127.0.0.1') || link.address.startsWith('localhost') ? 'USB' : 'Wi-Fi';
+        final how = link.viaUsb ? 'USB' : 'Wi-Fi';
         final parts = [
-          hud.layout.machineName(link.machineId),
+          if (link.problem == LinkProblem.notPaired) 'No computer' else hud.layout.machineName(link.machineId),
           if (word != null) word else if (cell.settings['showConnection'] != false) how,
         ];
-        return Tile(
+        final tile = Tile(
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
           child: Center(
             child: FittedBox(
@@ -39,6 +43,12 @@ class SwitcherWidget extends StatelessWidget {
               ]),
             ),
           ),
+        );
+        if (link.problem == LinkProblem.none) return tile;
+        // Not paired / pair again: a tap goes straight to pairing.
+        return GestureDetector(
+          onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const PairPage())),
+          child: tile,
         );
       },
     );

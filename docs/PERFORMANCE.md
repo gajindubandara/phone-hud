@@ -50,6 +50,8 @@ files are read once and served from memory. While open: a normal web page; the a
 
 | Technique | Detail |
 |---|---|
+| **HTTPS without extra cost** | The certificate is read with the standard `ssl` module; `cryptography` is imported only on the one start that makes it. Idle connections are kept 65 s (the phone keeps them 30 s), so polling requests skip new TLS handshakes. Phase 6: 55 MB right after start, 69 MB / 45 MB private / 7 threads / 0.15 % CPU while the phone streams the process list over TLS |
+| **Discovery in the event loop** | The UDP beacon (every 3 s, one ~90-byte packet per network) and probe answers run on an asyncio datagram endpoint: no thread. The phone listens only while on screen |
 | **Nothing runs without a subscriber** | Each topic's sampler starts when the first phone subscribes and stops 10 s after the last one leaves. With no phone connected, only the discovery beacon (one small UDP packet every 3 s) and the tray run. |
 | **One sampler per topic** | Several subscribers share one reading; never one loop per phone. |
 | **Event-driven where possible** | Media and volume use Windows events (`winrt` session events, Core Audio callbacks), not polling. USB uses `adb track-devices` (a blocking stream), not repeated `adb devices`. |

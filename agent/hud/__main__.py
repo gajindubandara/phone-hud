@@ -1,8 +1,8 @@
 """Start the HUD agent: `python -m hud` (or `pythonw -m hud` for no console window).
 
   --no-tray   run without the tray icon (Ctrl+C to stop)
-  --dev       also serve the /dev live-data page and log to the console
-  --port N    phone listener port (default 47801)
+  --dev       log to the console as well
+  --port N    phone listener port (default 47801, HTTPS)
   --editor-port N   screen editor port (default 47803, always 127.0.0.1)
 """
 
@@ -18,6 +18,7 @@ from . import __version__, settings
 
 PORT = 47801
 EDITOR_PORT = 47803
+DISCOVERY_PORT = 47802
 
 
 def setup_logging(console: bool) -> None:
@@ -49,14 +50,18 @@ def main(argv: list[str] | None = None) -> int:
 
     import uvicorn
 
+    from . import tls
     from .editor_server import create_editor_app
     from .server import create_app
 
-    def config(app, port: int, lifespan: str) -> uvicorn.Config:
+    ident = tls.load_or_create(settings.data_dir() / "tls", s.name)
+
+    def config(app, port: int, lifespan: str, host: str = "127.0.0.1", **extra) -> uvicorn.Config:
         return uvicorn.Config(
             app,
-            host="127.0.0.1",  # this computer only (the phone comes over USB); phase 6 adds the network + HTTPS
+            host=host,
             port=port,
+            **extra,
             log_config=None,
             access_log=False,
             loop="asyncio",
@@ -64,13 +69,19 @@ def main(argv: list[str] | None = None) -> int:
             ws="none",
             lifespan=lifespan,
             timeout_graceful_shutdown=2,
+            # Longer than the phone keeps an idle connection (30 s, agent_client.dart): the phone never reuses a
+            # connection the agent has already closed, and repeated requests skip a new TLS handshake.
+            timeout_keep_alive=65,
         )
 
-    phone_app = create_app(s, dev=args.dev)
-    editor_app = create_editor_app(phone_app, args.editor_port)
-    server = uvicorn.Server(config(phone_app, args.port, "on"))
+    # Phone listener: HTTPS on every network (Wi-Fi and USB), or on 127.0.0.1 only when Wi-Fi access is off.
+    phone_app = create_app(s, discovery_port=DISCOVERY_PORT if s.wifi else None, port=args.port)
+    editor_app = create_editor_app(phone_app, args.editor_port, identity=ident)
+    server = uvicorn.Server(config(phone_app, args.port, "on", host="0.0.0.0" if s.wifi else "127.0.0.1",
+                                   ssl_certfile=str(ident.cert), ssl_keyfile=str(ident.key)))
     editor = uvicorn.Server(config(editor_app, args.editor_port, "off"))
-    log.info("starting HUD %s", __version__)
+    log.info("starting HUD %s (certificate check code %s, Wi-Fi access %s)", __version__, ident.check_code,
+             "on" if s.wifi else "off")
 
     async def serve_both() -> None:
         # One event loop, two listeners: the editor starts once the phone side has loaded the layout, and when
@@ -98,12 +109,16 @@ def main(argv: list[str] | None = None) -> int:
         log.info("quit from the tray")
         server.should_exit = editor.should_exit = True
 
-    def edit() -> None:
+    def edit(page: str = "") -> None:
         import webbrowser
 
-        webbrowser.open(f"http://127.0.0.1:{args.editor_port}/editor/")
+        webbrowser.open(f"http://127.0.0.1:{args.editor_port}/editor/{page}")
 
-    icon = Tray(f"HUD {__version__}: {s.name}", quit_, edit)
+    def pair() -> None:
+        # The code and the check code are shown in the editor; opening it there opens pairing.
+        edit("#pair")
+
+    icon = Tray(f"HUD {__version__}: {s.name}", quit_, edit, pair)
 
     def serve() -> None:
         try:

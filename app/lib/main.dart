@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 import 'prefs.dart';
 
 import 'connection/link.dart';
+import 'connection/secrets.dart';
 import 'data/topics.dart';
 import 'data/weather.dart';
 import 'frame_stats.dart';
@@ -20,10 +21,10 @@ Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   final layout = LayoutStore();
   final weather = Weather();
-  final (prefs, registry, _, _) =
-      await (Prefs.load(), WidgetRegistry.load(), layout.load(), weather.load()).wait;
+  final (prefs, registry, _, _, paired) =
+      await (Prefs.load(), WidgetRegistry.load(), layout.load(), weather.load(), Secrets.load()).wait;
   final topics = Topics();
-  final link = Link(prefs, layout, topics);
+  final link = Link(prefs, layout, topics, paired);
   startFrameStats();
   runApp(HudApp(link: link, topics: topics, layout: layout, weather: weather, registry: registry));
 }

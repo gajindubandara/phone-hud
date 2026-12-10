@@ -19,8 +19,8 @@ Security rules: [SECURITY.md](SECURITY.md).
 
 | Method and path | Who | Returns / does |
 |---|---|---|
-| `GET /api/info` | anyone | `{id, name, version, gpu, sharedRevision, machineRevision}` |
-| `POST /api/pair` | anyone | body `{code, device}` → `{key}` |
+| `GET /api/info` | anyone | `{id, name, version, sharedRevision, machineRevision, pairing}` (`pairing`: open now) |
+| `POST /api/pair` | anyone | body `{code: 6 digits, device: 1–40 chars}` → `{key, phoneId, machine: {id, name}}`; `403` closed, `401` wrong code, `429` locked, `409` 4 phones already |
 | `POST /api/phone/hello` | phone | body `{width, height, pixelRatio, orientation, appVersion}`; the editor uses the size |
 
 ### 1.2 Layout
@@ -57,8 +57,12 @@ Security rules: [SECURITY.md](SECURITY.md).
 | `GET /api/editor/weather/search?q=…` | City search (Open-Meteo geocoding, 2–80 characters, `502` if it fails) |
 | `GET /api/editor/export`, `POST /api/editor/import` | Layout file download / upload (upload checked like a save, 1 MB limit) |
 | `GET /api/editor/diag` | The same report as `/api/diag` (agent RAM/CPU/threads, streams, topics), for the Diagnostics dialog |
+| `GET /api/editor/pairing` | `{open, code, secondsLeft, lockedSeconds, lastPaired, phones, maxPhones, checkCode}` |
+| `POST /api/editor/pairing/open`, `…/close` | Open pairing for 2 minutes (new code) / close it |
+| `GET /api/editor/phones`, `DELETE /api/editor/phones/{id}` | Paired phones `{id, name, paired, seen}` (never the hash), remove one: its key stops at once and its stream ends |
 
-Paired phones and the pairing code (`/api/editor/phones`, `/api/editor/pairing-code`) come with pairing in phase 6.
+Every phone route (§1.1–1.3) except `/api/info` and `/api/pair` needs the phone's key ([SECURITY.md §3](SECURITY.md#3-keys-and-requests)).
+The `/dev` test page of phases 1–2 is gone: it could not send a key, and the editor's Diagnostics replaced it.
 
 ## 2. Data sources
 

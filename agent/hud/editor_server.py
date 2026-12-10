@@ -127,10 +127,13 @@ def _weather_search(q: str) -> list[dict[str, Any]]:
     return out
 
 
-def create_editor_app(phone_app, port: int = EDITOR_PORT, token: str | None = None):
-    """phone_app: what server.create_app returned (its state holds the store, hub and settings)."""
+def create_editor_app(phone_app, port: int = EDITOR_PORT, token: str | None = None, identity=None):
+    """phone_app: what server.create_app returned (its state holds the store, hub, settings and auth).
+    identity: the HTTPS certificate (tls.Identity), for the check code shown while pairing."""
     state = phone_app.state
     store = state.store
+    auth = state.auth
+    check_code = identity.check_code if identity is not None else None
     token = token or secrets.token_urlsafe(32)
     files: dict[str, tuple[bytes, str]] | None = None
     page: str | None = None
@@ -155,7 +158,30 @@ def create_editor_app(phone_app, port: int = EDITOR_PORT, token: str | None = No
 
     async def info(request: Request) -> Response:
         s = state.settings
-        return JSONResponse({"id": s.id, "name": s.name, "version": __version__})
+        return JSONResponse({"id": s.id, "name": s.name, "version": __version__, "checkCode": check_code,
+                             "wifi": s.wifi})
+
+    def pairing_state() -> dict:
+        return {**auth.pairing_status(), "checkCode": check_code}
+
+    async def pairing(request: Request) -> Response:
+        return JSONResponse(pairing_state())
+
+    async def pairing_open(request: Request) -> Response:
+        auth.open_pairing()
+        return JSONResponse(pairing_state())
+
+    async def pairing_close(request: Request) -> Response:
+        auth.close_pairing()
+        return JSONResponse(pairing_state())
+
+    async def phones(request: Request) -> Response:
+        return JSONResponse({"phones": auth.list()})
+
+    async def remove_phone(request: Request) -> Response:
+        if not auth.remove(request.path_params["id"]):
+            raise HTTPException(404, "no such phone")
+        return JSONResponse({"phones": auth.list()})
 
     async def get_layout(request: Request) -> Response:
         return JSONResponse(await pool.run(store.snapshot))
@@ -237,6 +263,11 @@ def create_editor_app(phone_app, port: int = EDITOR_PORT, token: str | None = No
         Route("/api/editor/export", export),
         Route("/api/editor/import", import_, methods=["POST"]),
         Route("/api/editor/diag", diag),
+        Route("/api/editor/pairing", pairing),
+        Route("/api/editor/pairing/open", pairing_open, methods=["POST"]),
+        Route("/api/editor/pairing/close", pairing_close, methods=["POST"]),
+        Route("/api/editor/phones", phones),
+        Route("/api/editor/phones/{id}", remove_phone, methods=["DELETE"]),
     ]
     app = Starlette(routes=routes, exception_handlers={HTTPException: _http_error})
     return EditorGuard(app, port, token)

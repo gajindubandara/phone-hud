@@ -3,12 +3,14 @@ from starlette.testclient import TestClient
 
 from hud.server import create_app
 from hud.settings import Settings
+from tests.conftest import pair
 
 
 @pytest.fixture
 def client():
     app = create_app(Settings(id="abc", name="test-pc"))
     with TestClient(app, base_url="http://127.0.0.1:47801") as c:
+        pair(c)
         yield c
 
 

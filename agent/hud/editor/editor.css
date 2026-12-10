@@ -55,7 +55,12 @@ aside { padding: 6px 12px 12px; overflow: auto; background: var(--panel); }
 .palette-item .grid-stack-item-content:hover { border-color: var(--accent); }
 
 #screen-bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: center; }
-#screen-bar input[type=text] { width: 180px; }.seg { display: inline-flex; }
+#screen-bar input[type=text] { width: 180px; }
+.pair-code { font-size: 44px; letter-spacing: 6px; font-variant-numeric: tabular-nums; margin: 6px 0; color: var(--accent); }
+.code { font-variant-numeric: tabular-nums; letter-spacing: 1px; }
+#pr-phones li { display: flex; align-items: center; gap: 6px; }
+#pr-phones li > span:first-child { white-space: nowrap; }
+p.ok { color: var(--ok); }.seg { display: inline-flex; }
 .seg button { border-radius: 0; }
 .seg button:first-child { border-radius: 6px 0 0 6px; }
 .seg button:last-child { border-radius: 0 6px 6px 0; }

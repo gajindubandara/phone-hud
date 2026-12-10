@@ -3,9 +3,10 @@
 FastAPI was dropped in phase 1: its import alone cost ~12 MB of RAM (mostly OpenAPI models HUD never serves),
 which put the idle agent over its 60 MB budget. Request bodies are still checked by pydantic models.
 
-Phase 1: plain HTTP on 127.0.0.1 only, no keys yet (HTTPS, pairing and keys come in phase 6). Even so, it is
-protected from web pages in the browser on this computer (DNS rebinding, cross-site POSTs): only Host headers for
-this computer are accepted, and requests carrying an Origin header from another site are refused.
+Phase 6: HTTPS (tls.py) on the network and over USB; every request except /api/info and /api/pair needs a paired
+phone's key (auth.py, SECURITY §3). Before the key is looked at, the Guard also refuses Host headers that aren't this
+computer (DNS rebinding) and any request carrying an Origin header: the phone app never sends one, a web page always
+does on a POST.
 """
 
 from __future__ import annotations
@@ -13,6 +14,7 @@ from __future__ import annotations
 import asyncio
 import json
 import logging
+import socket
 import time
 from contextlib import asynccontextmanager
 from pathlib import Path
@@ -22,10 +24,11 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationError
 from starlette.applications import Starlette
 from starlette.exceptions import HTTPException
 from starlette.requests import Request
-from starlette.responses import HTMLResponse, JSONResponse, Response, StreamingResponse
+from starlette.responses import JSONResponse, Response, StreamingResponse
 from starlette.routing import Route
 
 from . import __version__, diagnostics, pool
+from .auth import Auth
 from .settings import Settings
 from .topics import Hub
 
@@ -35,6 +38,8 @@ MAX_BODY = 64 * 1024  # SECURITY §6
 MAX_BODY_FOR = {"/api/layout/sync": 1024 * 1024}  # layout save/sync: 1 MB (SECURITY §6)
 MAX_STREAMS = 8  # SECURITY §6
 MAX_TOPICS_PARAM = 200
+OPEN_PATHS = frozenset({"/api/info", "/api/pair"})  # the only routes that need no key (SECURITY §3)
+ADDRESS_REFRESH_S = 30.0
 KEEPALIVE_S = 15
 
 
@@ -72,6 +77,12 @@ class HelloBody(BaseModel):
     appVersion: str = Field(max_length=20)
 
 
+class PairBody(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    code: str = Field(pattern=r"^[0-9]{6}$")
+    device: str = Field(min_length=1, max_length=40, pattern=r"^[^\x00-\x1f\x7f]+$")
+
+
 class VolumeBody(BaseModel):
     model_config = ConfigDict(extra="forbid")
     level: int | None = Field(default=None, ge=0, le=100)
@@ -97,12 +108,41 @@ def _choice(request: Request, key: str, allowed: tuple[str, ...], default: str) 
     return value
 
 
-class Guard:
-    """Pure ASGI middleware: Host check, foreign Origin refusal, body size limit."""
+def own_addresses() -> set[str]:
+    """This computer's IP addresses (lowercase, IPv6 in brackets as in a Host header)."""
+    import psutil
 
-    def __init__(self, app, allowed_hosts: set[str]):
+    out = {"127.0.0.1", "localhost", "[::1]"}
+    for addrs in psutil.net_if_addrs().values():
+        for a in addrs:
+            if a.family == socket.AF_INET:
+                out.add(a.address)
+            elif a.family == socket.AF_INET6:
+                out.add(f"[{a.address.split('%')[0].lower()}]")
+    return out
+
+
+class Guard:
+    """Pure ASGI middleware, in this order: Host check, Origin refusal, key check (with lock-out), body size limit.
+
+    The phone found by its key is put in scope["state"]["phone"] for the routes."""
+
+    def __init__(self, app, auth: Auth, allowed_hosts: set[str] | None = None):
         self.app = app
-        self.allowed_hosts = allowed_hosts
+        self.auth = auth
+        self._fixed_hosts = allowed_hosts  # tests pass a fixed set
+        self._hosts = allowed_hosts or own_addresses()
+        self._hosts_at = time.monotonic()
+
+    def _host_ok(self, hostname: str) -> bool:
+        if hostname in self._hosts:
+            return True
+        # An address added since the last look (Wi-Fi joined, DHCP renewed): look again, at most every 30 s.
+        if self._fixed_hosts is None and time.monotonic() - self._hosts_at > ADDRESS_REFRESH_S:
+            self._hosts = own_addresses()
+            self._hosts_at = time.monotonic()
+            return hostname in self._hosts
+        return False
 
     async def __call__(self, scope, receive, send):
         if scope["type"] != "http":
@@ -110,12 +150,22 @@ class Guard:
         headers = {k.decode("latin-1").lower(): v.decode("latin-1") for k, v in scope["headers"]}
         host = headers.get("host", "")
         hostname = host.rsplit(":", 1)[0] if not host.startswith("[") else host.split("]")[0] + "]"
-        if hostname.lower() not in self.allowed_hosts:
+        if not self._host_ok(hostname.lower()):
             return await _reject(send, 421, "unknown host")
-        origin = headers.get("origin")
-        if origin is not None and origin.lower() != f"http://{host.lower()}":
+        if "origin" in headers:
             return await _reject(send, 403, "cross-site request refused")
-        limit = MAX_BODY_FOR.get(scope.get("path", ""), MAX_BODY)
+        path = scope.get("path", "")
+        if path not in OPEN_PATHS:
+            addr = scope["client"][0] if scope.get("client") else "?"
+            if self.auth.blocked(addr):
+                return await _reject(send, 429, "too many failed attempts; try again later")
+            auth = headers.get("authorization", "")
+            key = auth[7:].strip() if auth[:7].lower() == "bearer " else None
+            phone = self.auth.check(key, addr)
+            if phone is None:
+                return await _reject(send, 401, "not paired", [(b"www-authenticate", b"Bearer")])
+            scope.setdefault("state", {})["phone"] = phone
+        limit = MAX_BODY_FOR.get(path, MAX_BODY)
         length = headers.get("content-length")
         if length is not None and (not length.isdigit() or int(length) > limit):
             return await _reject(send, 413, "request too large")
@@ -134,10 +184,11 @@ class Guard:
         return await self.app(scope, limited_receive, send)
 
 
-async def _reject(send, status: int, message: str) -> None:
+async def _reject(send, status: int, message: str, extra: list[tuple[bytes, bytes]] | None = None) -> None:
     body = _json({"detail": message}).encode()
     await send({"type": "http.response.start", "status": status,
-                "headers": [(b"content-type", b"application/json"), (b"content-length", str(len(body)).encode())]})
+                "headers": [(b"content-type", b"application/json"), (b"content-length", str(len(body)).encode()),
+                            *(extra or [])]})
     await send({"type": "http.response.body", "body": body})
 
 
@@ -149,19 +200,41 @@ async def _http_error(request: Request, exc: Exception) -> Response:
     return JSONResponse({"detail": detail}, status_code=exc.status_code)
 
 
-def create_app(settings: Settings, hub: Hub | None = None, dev: bool = False, store=None):
+def create_app(settings: Settings, hub: Hub | None = None, store=None, auth: Auth | None = None,
+               allowed_hosts: set[str] | None = None, discovery_port: int | None = None, port: int = 47801):
+    """discovery_port: send the Wi-Fi beacon on this UDP port (None: no beacon, as in tests or with Wi-Fi off)."""
     from .layout.store import LayoutError, LayoutStore
     from .settings import data_dir
 
     hub = hub or Hub(on_idle=diagnostics.trim)
     store = store or LayoutStore(data_dir(), settings.id, settings.name)
+    auth = auth or Auth(data_dir())
     streams = 0
+    # Open streams per phone, so removing a phone closes its stream at once (SECURITY §3).
+    phone_streams: dict[str, set[asyncio.Event]] = {}
+
+    def close_streams(phone_id: str) -> None:
+        for ev in phone_streams.get(phone_id, ()):
+            ev.set()
+
+    auth.on_removed.append(close_streams)
+
+    def phone_of(request: Request):
+        return request.scope["state"]["phone"]
 
     async def info(request: Request) -> Response:
         revs = store.revisions()
         return JSONResponse({"id": settings.id, "name": settings.name, "version": __version__,
                              "sharedRevision": revs["shared"],
-                             "machineRevision": revs["machines"].get(settings.id, 0)})
+                             "machineRevision": revs["machines"].get(settings.id, 0),
+                             "pairing": auth.pairing_open})
+
+    async def pair(request: Request) -> Response:
+        body: PairBody = await parse_body(request, PairBody)
+        r = auth.pair(body.code, body.device)
+        if r.status == 200:
+            r.body.update(machine={"id": settings.id, "name": settings.name})
+        return JSONResponse(r.body, status_code=r.status)
 
     async def get_layout(request: Request) -> Response:
         return JSONResponse(await pool.run(store.snapshot))
@@ -188,18 +261,27 @@ def create_app(settings: Settings, hub: Hub | None = None, dev: bool = False, st
             raise HTTPException(400, f"unknown topics: {', '.join(sorted(unknown))}")
         if streams >= MAX_STREAMS:
             raise HTTPException(503, "too many open streams")
+        phone_id = phone_of(request).id
 
         async def events() -> AsyncIterator[str]:
             # Subscribe inside the generator, so a client that leaves before the first byte leaks nothing.
             nonlocal streams
             streams += 1
             sub = hub.subscribe(names)
+            gone = asyncio.Event()
+            phone_streams.setdefault(phone_id, set()).add(gone)
             try:
                 yield "retry: 3000\n\n"
-                while True:
-                    try:
-                        await asyncio.wait_for(sub.ready.wait(), KEEPALIVE_S)
-                    except TimeoutError:
+                while not gone.is_set():
+                    ready = asyncio.ensure_future(sub.ready.wait())
+                    removed = asyncio.ensure_future(gone.wait())
+                    done, pending = await asyncio.wait({ready, removed}, timeout=KEEPALIVE_S,
+                                                       return_when=asyncio.FIRST_COMPLETED)
+                    for f in pending:
+                        f.cancel()
+                    if gone.is_set():
+                        break  # the phone was removed: end the stream; its next request gets 401
+                    if not done:
                         yield ": keep-alive\n\n"
                         continue
                     for topic, data in sub.take().items():
@@ -207,6 +289,11 @@ def create_app(settings: Settings, hub: Hub | None = None, dev: bool = False, st
             finally:
                 streams -= 1
                 hub.unsubscribe(sub)
+                s = phone_streams.get(phone_id)
+                if s is not None:
+                    s.discard(gone)
+                    if not s:
+                        del phone_streams[phone_id]
 
         return StreamingResponse(events(), media_type="text/event-stream",
                                  headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"})
@@ -226,7 +313,7 @@ def create_app(settings: Settings, hub: Hub | None = None, dev: bool = False, st
         if not 0 < pid < 2**32:
             raise HTTPException(400, "bad pid")
         body: EndBody = await parse_body(request, EndBody)
-        who = request.client.host if request.client else "?"
+        who = f"{phone_of(request).name} ({request.client.host if request.client else '?'})"
         r = await pool.run(p.end, pid, body.name, body.tree, who)
         return JSONResponse({"detail": r.message, "ended": r.ended}, status_code=r.status)
 
@@ -298,6 +385,7 @@ def create_app(settings: Settings, hub: Hub | None = None, dev: bool = False, st
 
     routes = [
         Route("/api/info", info),
+        Route("/api/pair", pair, methods=["POST"]),
         Route("/api/layout", get_layout),
         Route("/api/layout/sync", layout_sync, methods=["POST"]),
         Route("/api/stream", stream),
@@ -311,14 +399,6 @@ def create_app(settings: Settings, hub: Hub | None = None, dev: bool = False, st
         Route("/api/phone/hello", phone_hello, methods=["POST"]),
         Route("/api/diag", diag),
     ]
-    if dev:
-        page = (Path(__file__).parent / "devpage.html").read_text(encoding="utf-8")
-
-        async def devpage(request: Request) -> Response:
-            return HTMLResponse(page)
-
-        routes.append(Route("/dev", devpage))
-
     async def record_capabilities() -> None:
         from .providers import capabilities
 
@@ -336,9 +416,20 @@ def create_app(settings: Settings, hub: Hub | None = None, dev: bool = False, st
         # The store changes in pool threads; the stream lives on the loop.
         store.on_change = lambda revs: loop.call_soon_threadsafe(hub.broadcast, "layout", revs)
         caps_task = asyncio.create_task(record_capabilities())
+        beacon = None
+        if discovery_port is not None:
+            from .discovery import Beacon
+
+            beacon = Beacon(settings.id, settings.name, port, discovery_port)
+            await beacon.start()
         log.info("HUD %s listening (machine %r, id %s)", __version__, settings.name, settings.id)
         yield
         caps_task.cancel()
+        if beacon:
+            await beacon.stop()
+        for ids in list(phone_streams.values()):
+            for ev in ids:
+                ev.set()
         await hub.close()
 
     app = Starlette(routes=routes, lifespan=lifespan, exception_handlers={HTTPException: _http_error})
@@ -348,7 +439,8 @@ def create_app(settings: Settings, hub: Hub | None = None, dev: bool = False, st
     app.state.settings = settings
     app.state.diag = diag_data
     app.state.phone = _load_phone()
-    guard = Guard(app, allowed_hosts={"127.0.0.1", "localhost"})
+    app.state.auth = auth
+    guard = Guard(app, auth, allowed_hosts)
     guard.state = app.state
     return guard
 

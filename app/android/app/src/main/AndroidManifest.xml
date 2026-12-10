@@ -1,7 +1,8 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
-    <!-- SECURITY §10: these permissions and nothing else (multicast comes with Wi-Fi discovery in phase 6). -->
+    <!-- SECURITY §10: these permissions and nothing else. -->
     <uses-permission android:name="android.permission.INTERNET"/>
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE"/>
+    <uses-permission android:name="android.permission.CHANGE_WIFI_MULTICAST_STATE"/>
     <application
         android:label="HUD"
         android:allowBackup="false"

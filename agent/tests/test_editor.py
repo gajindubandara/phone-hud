@@ -9,6 +9,7 @@ from starlette.testclient import TestClient
 from hud import editor_server
 from hud.editor_server import create_editor_app
 from hud.server import create_app
+from tests.conftest import pair
 from hud.settings import Settings
 
 TOKEN = "test-token-123"
@@ -22,6 +23,7 @@ def apps():
     phone = create_app(Settings(id="abc", name="test-pc"))
     editor = create_editor_app(phone, 47803, TOKEN)
     with TestClient(phone, base_url="http://127.0.0.1:47801") as p:  # runs the lifespan: loads the layout
+        pair(p)
         e = TestClient(editor, base_url=BASE)
         yield p, e
 
