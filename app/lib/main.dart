@@ -1,5 +1,7 @@
 // HUD phone app: a desk panel for your computers.
 
+import 'dart:async';
+
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'prefs.dart';
@@ -10,6 +12,7 @@ import 'data/weather.dart';
 import 'frame_stats.dart';
 import 'layout/layout_store.dart';
 import 'layout/widget_registry.dart';
+import 'platform.dart';
 import 'ui/hud_page.dart';
 import 'widgets/common.dart';
 
@@ -43,6 +46,8 @@ class _HudAppState extends State<HudApp> with WidgetsBindingObserver {
   late final AppLifecycleListener _life;
   String? _rotation;
   bool _keyboard = false;
+  Timer? _dimTimer;
+  double? _dim; // the night brightness in force, or null
 
   @override
   void initState() {
@@ -59,6 +64,7 @@ class _HudAppState extends State<HudApp> with WidgetsBindingObserver {
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    _dimTimer?.cancel();
     _life.dispose();
     widget.layout.removeListener(_layoutChanged);
     widget.link.removeListener(_applyRotation);
@@ -84,16 +90,41 @@ class _HudAppState extends State<HudApp> with WidgetsBindingObserver {
     _fullScreen();
     widget.link.resume();
     widget.weather.resume();
+    _checkDim();
+    _dimTimer?.cancel();
+    _dimTimer = Timer.periodic(const Duration(minutes: 1), (_) => _checkDim());
   }
 
   void _pause() {
     widget.link.pause();
     widget.weather.pause();
+    _dimTimer?.cancel();
   }
 
   void _layoutChanged() {
     widget.weather.setLocation(widget.layout.weather);
     _applyRotation();
+    _checkDim();
+  }
+
+  /// Night dim (layout `shared.phone.nightDim`): HUD's own window brightness between `from` and `to`.
+  void _checkDim() {
+    final d = widget.layout.phoneOptions['nightDim'];
+    double? want;
+    if (d is Map && d['enabled'] == true) {
+      int mins(Object? t) {
+        final p = '$t'.split(':');
+        return p.length == 2 ? (int.tryParse(p[0]) ?? 0) * 60 + (int.tryParse(p[1]) ?? 0) : 0;
+      }
+
+      final now = DateTime.now();
+      final m = now.hour * 60 + now.minute, from = mins(d['from']), to = mins(d['to']);
+      final night = from <= to ? (m >= from && m < to) : (m >= from || m < to); // e.g. 23:00–07:00 wraps
+      if (night) want = ((d['brightness'] as num?) ?? 10) / 100;
+    }
+    if (want == _dim) return;
+    _dim = want;
+    setBrightness(want);
   }
 
   void _applyRotation() {

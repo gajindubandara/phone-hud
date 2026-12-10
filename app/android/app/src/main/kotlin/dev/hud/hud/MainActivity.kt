@@ -20,6 +20,15 @@ class MainActivity : FlutterActivity() {
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "hud/platform").setMethodCallHandler { call, result ->
             when (call.method) {
                 "filesDir" -> result.success(filesDir.absolutePath)
+                // Night dim: this window's brightness, 0.0–1.0, or a negative value for the system's own.
+                "setBrightness" -> {
+                    val v = (call.arguments as? Double) ?: -1.0
+                    window.attributes = window.attributes.apply {
+                        screenBrightness = if (v < 0) WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE
+                                           else v.toFloat().coerceIn(0.01f, 1f)
+                    }
+                    result.success(null)
+                }
                 else -> result.notImplemented()
             }
         }

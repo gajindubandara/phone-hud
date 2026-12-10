@@ -141,19 +141,31 @@ Huawei: smooth swiping (≈ 60 fps), app RAM ≤ 120 MB, APK ≤ 16 MB.
 
 ## Phase 5: Screen editor
 
-- [ ] Phone frame from the phone's real size; Portrait / Landscape switch
-- [ ] *Editing* selector: Shared / each machine
-- [ ] Widget palette by category; drag in, move, resize (GridStack), min/max, delete
-- [ ] Settings panel from the registry, including drive and sensor pickers from capabilities
-- [ ] Screens: add, rename, duplicate, reorder, delete, background, move between shared and machine; hide / reset
+- [x] Phone frame from the phone's real size; Portrait / Landscape switch
+- [x] *Editing* selector: Shared / each machine
+- [x] Widget palette by category; drag in, move, resize (GridStack), min/max, delete
+- [x] Settings panel from the registry, including drive and sensor pickers from capabilities
+- [x] Screens: add, rename, duplicate, reorder, delete, background, move between shared and machine; hide / reset
       for the pre-built ones
-- [ ] Weather location search; phone options (rotation, night dim, home timeout)
-- [ ] Save with validation messages; undo of the last change; export / import
-- [ ] Editor on its own listener `127.0.0.1:47803` with the checks from SECURITY §5; tray item *Edit screens…*
-- [ ] Diagnostics panel (HUD's own CPU, RAM, topics, sampler times)
+- [x] Weather location search; phone options (rotation, night dim, home timeout)
+- [x] Save with validation messages; undo of the last change; export / import
+- [x] Editor on its own listener `127.0.0.1:47803` with the checks from SECURITY §5; tray item *Edit screens…*
+- [x] Diagnostics panel (HUD's own CPU, RAM, topics, sampler times)
+- [x] *Added:* the phone sends its size (`POST /api/phone/hello`) for the frame, and applies night dim
 
 **Done when:** a screen built in the editor appears on the phone within a second of saving, in both orientations,
 and editor requests from another device or with a foreign `Host` are refused.
+
+**Phase 5 results** (2026-12-10, laptop agent, Edge, Huawei over USB):
+
+| Check | Result |
+|---|---|
+| Saved in the editor → shown on the phone | ✓ Home background changed through the editor API: on the phone after 0.51 s (landscape) and 0.53 s (portrait), screenshot time included |
+| Editor in a browser (headless Edge) | ✓ add screen, add widget by click and by drag, move, resize, settings, landscape placements, undo, save (revision +1 only for the changed section), invalid save shows the problems |
+| Phone size reaches the editor | ✓ `/api/phone/hello` → 720 × 1440, ratio 2 |
+| Foreign `Host` / `Origin`, missing token | ✓ refused (421 / 403) in tests; `192.168.1.4:47803` refuses connections |
+| Agent with the editor open | 45 MB RAM, 7 threads |
+| Tests | 84 agent tests (13 new for the editor), 7 Dart tests |
 
 ## Phase 6: Pairing, discovery and HTTPS
 

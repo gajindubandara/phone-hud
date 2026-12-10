@@ -42,8 +42,9 @@ running the total was 14. Changed on 2026-12-10 after measuring: "â‰¤ 6 total" â
 
 ### 1.3 Editor
 
-Costs nothing while closed (it is only static files). While open: a normal web page; the agent's budgets above still
-hold.
+Costs nothing while closed: its listener runs in the agent's existing event loop (no extra threads), and its few
+files are read once and served from memory. While open: a normal web page; the agent's budgets above still hold
+(phase 5: agent 45 MB RAM, 7 threads with the editor open and the Diagnostics dialog polling).
 
 ## 2. How the agent stays light
 

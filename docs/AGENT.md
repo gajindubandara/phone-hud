@@ -46,17 +46,19 @@ Security rules: [SECURITY.md](SECURITY.md).
 
 | Method and path | Returns / does |
 |---|---|
-| `GET /editor/` | The editor page |
+| `GET /editor/` | The editor page (the per-run token is written into it); `/` redirects here |
+| `GET /editor/{file}` | Editor and GridStack files (`.js .css .svg .png .ico`), read once and served from memory |
+| `GET /api/editor/info` | `{id, name, version}` of this machine |
 | `GET /api/editor/layout` | The layout document |
-| `PUT /api/editor/layout/shared` | Save the shared section; `422` with reasons if invalid |
-| `PUT /api/editor/layout/machines/{id}` | Save one machine's section |
+| `PUT /api/editor/layout` | body `{shared?, machines?: {id: section}}`: the changed sections, checked and saved together (all or nothing); `422 {detail, problems}` if invalid. Only sections whose content changed get a new revision |
 | `GET /api/editor/widgets` | The widget registry |
-| `GET /api/editor/phone` | The last connected phone's size, for the phone frame |
-| `POST /api/editor/screens/{id}/reset` | Restore a pre-built screen (Resources: to that machine's defaults) |
-| `GET /api/editor/weather/search?q=…` | City search (Open-Meteo geocoding) |
-| `GET /api/editor/export`, `POST /api/editor/import` | Layout file download / upload |
-| `GET /api/editor/phones`, `DELETE /api/editor/phones/{id}` | Paired phones, remove one |
-| `GET /api/editor/pairing-code` | The current pairing code, if pairing is open |
+| `GET /api/editor/phone` | The last phone's size (from `/api/phone/hello`), for the phone frame |
+| `GET /api/editor/builtin/{processes\|resources\|home}` | A fresh copy of a pre-built screen (`resources?machine=` for that machine's defaults); the editor puts it in place of the old one, nothing is saved until Save |
+| `GET /api/editor/weather/search?q=…` | City search (Open-Meteo geocoding, 2–80 characters, `502` if it fails) |
+| `GET /api/editor/export`, `POST /api/editor/import` | Layout file download / upload (upload checked like a save, 1 MB limit) |
+| `GET /api/editor/diag` | The same report as `/api/diag` (agent RAM/CPU/threads, streams, topics), for the Diagnostics dialog |
+
+Paired phones and the pairing code (`/api/editor/phones`, `/api/editor/pairing-code`) come with pairing in phase 6.
 
 ## 2. Data sources
 

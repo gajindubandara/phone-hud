@@ -88,7 +88,12 @@ Both agents and the phone each hold a copy of the layout document. It is split i
 per machine (`machines.<id>`). Each section has `revision`, `updatedAt` and `updatedBy`.
 
 **Editing:** saving in the editor bumps only the changed section's revision (to one more than the highest it has
-seen) and stamps the time and the machine id.
+seen) and stamps the time and the machine id. Several changed sections (for example a screen moved from shared to a
+machine) are checked and saved together, all or nothing. If a section changed on another machine since the editor
+loaded it, the editor asks before overwriting it.
+
+**Phone size:** after connecting, the phone sends `POST /api/phone/hello` with its screen size, so the editor's phone
+frame has the real shape.
 
 **Merging** (the same code on the agent, `layout/sync.py`, and the phone, `layout_sync.dart`):
 

@@ -24,9 +24,10 @@ def _icon_image():
 class Tray:
     """Show the icon and block in run() until Quit is chosen or stop() is called (from any thread)."""
 
-    def __init__(self, title: str, on_quit: Callable[[], None]):
+    def __init__(self, title: str, on_quit: Callable[[], None], on_edit: Callable[[], None] | None = None):
         self.title = title
         self.on_quit = on_quit
+        self.on_edit = on_edit
         self._icon = None
         self._stopped = False
 
@@ -37,9 +38,15 @@ class Tray:
             self.on_quit()
             icon.stop()
 
+        def edit(_icon, _item):
+            if self.on_edit:
+                self.on_edit()
+
         menu = pystray.Menu(
             pystray.MenuItem(self.title, None, enabled=False),
             pystray.Menu.SEPARATOR,
+            # Default item: a double-click on the icon opens the editor.
+            pystray.MenuItem("Edit screens…", edit, default=True, visible=self.on_edit is not None),
             pystray.MenuItem("Quit", quit_),
         )
         self._icon = pystray.Icon("HUD", _icon_image(), self.title, menu)

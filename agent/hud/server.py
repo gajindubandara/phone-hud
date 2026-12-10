@@ -16,7 +16,7 @@ import logging
 import time
 from contextlib import asynccontextmanager
 from pathlib import Path
-from typing import Any, AsyncIterator
+from typing import Any, AsyncIterator, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 from starlette.applications import Starlette
@@ -59,6 +59,17 @@ class SyncBody(BaseModel):
     model_config = ConfigDict(extra="forbid")
     shared: dict[str, Any] | None = None
     machines: dict[str, dict[str, Any]] = Field(default_factory=dict, max_length=8)
+
+
+class HelloBody(BaseModel):
+    """The phone's screen (physical pixels), so the editor can draw its frame with the same shape."""
+
+    model_config = ConfigDict(extra="forbid")
+    width: int = Field(ge=100, le=10_000)
+    height: int = Field(ge=100, le=10_000)
+    pixelRatio: float = Field(ge=0.5, le=10)
+    orientation: Literal["portrait", "landscape"]
+    appVersion: str = Field(max_length=20)
 
 
 class VolumeBody(BaseModel):
@@ -267,9 +278,23 @@ def create_app(settings: Settings, hub: Hub | None = None, dev: bool = False, st
 
         return JSONResponse(await pool.run(c.collect))
 
+    async def phone_hello(request: Request) -> Response:
+        body: HelloBody = await parse_body(request, HelloBody)
+        info = body.model_dump()
+        # Physical pixels, portrait first (the editor turns it for landscape).
+        info["width"], info["height"] = sorted((body.width, body.height))
+        info["seen"] = time.time()
+        if info != {**(app.state.phone or {}), "seen": info["seen"]}:
+            await pool.run(_save_phone, info)
+        app.state.phone = info
+        return JSONResponse({"ok": True})
+
+    def diag_data() -> dict[str, Any]:
+        return {"version": __version__, "time": time.time(), "agent": diagnostics.own_usage(),
+                "streams": streams, "topics": hub.report(), "layoutProblem": store.problem}
+
     async def diag(request: Request) -> Response:
-        return JSONResponse({"version": __version__, "time": time.time(), "agent": diagnostics.own_usage(),
-                             "streams": streams, "topics": hub.report(), "layoutProblem": store.problem})
+        return JSONResponse(diag_data())
 
     routes = [
         Route("/api/info", info),
@@ -283,6 +308,7 @@ def create_app(settings: Settings, hub: Hub | None = None, dev: bool = False, st
         Route("/api/media/{action}", media_control, methods=["POST"]),
         Route("/api/volume", volume, methods=["POST"]),
         Route("/api/capabilities", capabilities),
+        Route("/api/phone/hello", phone_hello, methods=["POST"]),
         Route("/api/diag", diag),
     ]
     if dev:
@@ -316,5 +342,32 @@ def create_app(settings: Settings, hub: Hub | None = None, dev: bool = False, st
         await hub.close()
 
     app = Starlette(routes=routes, lifespan=lifespan, exception_handlers={HTTPException: _http_error})
+    # Shared with the editor listener (editor_server.py), which runs in the same event loop.
     app.state.hub = hub
-    return Guard(app, allowed_hosts={"127.0.0.1", "localhost"})
+    app.state.store = store
+    app.state.settings = settings
+    app.state.diag = diag_data
+    app.state.phone = _load_phone()
+    guard = Guard(app, allowed_hosts={"127.0.0.1", "localhost"})
+    guard.state = app.state
+    return guard
+
+
+def _phone_file() -> Path:
+    from .settings import data_dir
+
+    return data_dir() / "phone.json"
+
+
+def _load_phone() -> dict[str, Any] | None:
+    """The last phone's screen, kept so the editor has the right frame even before the phone connects."""
+    try:
+        return json.loads(_phone_file().read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+
+
+def _save_phone(info: dict[str, Any]) -> None:
+    f = _phone_file()
+    f.parent.mkdir(parents=True, exist_ok=True)
+    f.write_text(json.dumps(info), encoding="utf-8")

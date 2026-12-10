@@ -5,6 +5,7 @@
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/widgets.dart';
 import '../prefs.dart';
 
 import '../data/topics.dart';
@@ -17,6 +18,7 @@ class Link extends ChangeNotifier {
         machineId = prefs.getString('machineId');
 
   static const defaultAddress = '127.0.0.1:47801';
+  static const appVersion = '0.1.0';
 
   final Prefs prefs;
   final LayoutStore layout;
@@ -84,12 +86,30 @@ class Link extends ChangeNotifier {
       lastError = null;
       _set(LinkState.online);
       _openStream();
+      unawaited(_hello(c));
     } catch (e) {
       c.close();
       if (attempt != _attempt) return;
       lastError = '$e';
       _set(LinkState.offline);
       _scheduleRetry();
+    }
+  }
+
+  /// The phone's screen, so the editor draws its frame with the same shape (AGENT §1.1).
+  Future<void> _hello(AgentClient c) async {
+    final view = WidgetsBinding.instance.platformDispatcher.views.first;
+    final size = view.physicalSize;
+    try {
+      await c.postJson('/api/phone/hello', {
+        'width': size.width.round(),
+        'height': size.height.round(),
+        'pixelRatio': view.devicePixelRatio,
+        'orientation': size.width > size.height ? 'landscape' : 'portrait',
+        'appVersion': Link.appVersion,
+      });
+    } catch (e) {
+      debugPrint('hello failed: $e'); // only the editor's frame shape depends on it
     }
   }
 

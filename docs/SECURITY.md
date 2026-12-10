@@ -74,6 +74,12 @@ Limits: 5 wrong codes → pairing locked for 1 minute and the code is replaced; 
   `X-HUD-Editor` token the agent writes into the page when serving it. Another website can't read the token, so it
   can't make changes even from the same browser.
 - No CORS headers are ever sent.
+- How it's built (phase 5, `editor_server.py`): wrong `Host` → `421`; a foreign `Origin` on any request → `403`;
+  changes without a same `Origin` or with a wrong token → `403`. The token is 32 random bytes
+  (`secrets.token_urlsafe`), new each run, compared with `hmac.compare_digest`. Body limit 64 KB (1 MB for a layout
+  save or import). Every answer carries a strict `Content-Security-Policy` (only the page's own files, no inline
+  script; inline styles are allowed because GridStack places widgets with them), `X-Frame-Options: DENY`, `nosniff`, `no-referrer` and `no-store`. The page builds all its HTML with DOM
+  calls and `textContent`, never `innerHTML`; GridStack 14 (vendored, hashes in `VERSION`) does the same.
 - Phone keys are never accepted on the editor listener, and the editor token is never accepted on the phone
   listener.
 

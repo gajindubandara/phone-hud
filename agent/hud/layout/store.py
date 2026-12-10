@@ -159,26 +159,58 @@ class LayoutStore:
             return True
 
     def save_section(self, kind: str, section: dict[str, Any], machine_id: str | None = None) -> dict[str, Any]:
-        """An edit (the editor, phase 5): check the section, stamp a new revision, save. LayoutError if bad."""
+        """One section; see save_sections."""
+        if kind == "shared":
+            return self.save_sections(section, {})["shared"]
+        assert machine_id is not None
+        return self.save_sections(None, {machine_id: section})["machines"][machine_id]
+
+    def save_sections(self, shared: dict[str, Any] | None, machines: dict[str, dict[str, Any]]) -> dict[str, Any]:
+        """An edit from the editor: the given sections are checked, then saved together (a screen moved between
+        shared and a machine changes two). Only sections whose content changed get a new revision. The whole
+        document must still hold together. LayoutError, and nothing saved, if anything is wrong. → the document."""
         with self.lock:
-            if kind == "shared":
-                model = self._parse_shared(section)
-                current = self.doc["shared"]
-            else:
-                assert machine_id is not None
-                model = self._parse_machine(machine_id, section)
-                current = self.doc["machines"].get(machine_id, {})
-            new = dump(model)
-            if kind != "shared" and machine_id in self.doc["machines"]:
-                new["capabilities"] = current.get("capabilities", new["capabilities"])  # written by the machine only
-            new["revision"] = current.get("revision", 0)
-            self._next_revision(new)
-            if kind == "shared":
-                self.doc["shared"] = new
-            else:
-                self.doc["machines"][machine_id] = new
-            self._changed()
-            return new
+            incoming: dict[str, Any] = {}
+            if shared is not None:
+                incoming["shared"] = dump(self._parse_shared(shared))
+            parsed = {mid: dump(self._parse_machine(mid, sec)) for mid, sec in machines.items()}
+            doc = json.loads(json.dumps(self.doc))
+            changed = False
+            if "shared" in incoming:
+                changed |= self._apply_edit(doc, "shared", None, incoming["shared"])
+            for mid, sec in parsed.items():
+                if mid not in doc["machines"] and len(doc["machines"]) >= 8:
+                    raise LayoutError(["Too many machines in the layout (at most 8)"])
+                changed |= self._apply_edit(doc, "machine", mid, sec)
+            problems = check(Layout.model_validate(doc), self.registry)
+            if problems:
+                raise LayoutError(problems)
+            if changed:
+                self.doc = doc
+                self._changed()
+            return json.loads(json.dumps(self.doc))
+
+    def _apply_edit(self, doc: dict[str, Any], kind: str, mid: str | None, new: dict[str, Any]) -> bool:
+        current = doc["shared"] if kind == "shared" else doc["machines"].get(mid or "")
+        if current is not None and kind != "shared":
+            new["capabilities"] = current.get("capabilities", new["capabilities"])  # written by the machine only
+        meta = ("revision", "updatedAt", "updatedBy")
+        if current is not None and {k: v for k, v in new.items() if k not in meta} == \
+                {k: v for k, v in current.items() if k not in meta}:
+            return False  # nothing changed in this section: keep its revision
+        new["revision"] = (current or {}).get("revision", 0)
+        self._next_revision(new)
+        if kind == "shared":
+            doc["shared"] = new
+        else:
+            doc["machines"][mid] = new
+        return True
+
+    def import_doc(self, raw: str | bytes) -> dict[str, Any]:
+        """A layout file from Export (maybe from the other computer): checked whole, then saved as an edit of every
+        section in it, so the phone carries it everywhere. Machine sections only in this agent's copy stay."""
+        doc = self.parse(raw)
+        return self.save_sections(doc["shared"], doc["machines"])
 
     def _parse_shared(self, section: dict[str, Any]) -> SharedSection:
         try:

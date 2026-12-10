@@ -76,9 +76,9 @@ thread with its own asyncio loop; providers, discovery and USB watching are task
 
 | Need | Choice |
 |---|---|
-| Drag and resize on a grid | **GridStack.js** (MIT), copied into `agent/hud/editor/vendor/gridstack/`, no build step |
+| Drag and resize on a grid | **GridStack.js** 14.1.1 (MIT), copied into `agent/hud/editor/vendor/gridstack/` with its licence and hashes (`VERSION`), no build step |
 | Everything else | Plain HTML, CSS and JavaScript, no framework |
-| Widget previews | Small HTML versions of each widget with sample data |
+| Widget previews | Drawn by `editor.js` with sample data, simpler for small sizes (like the phone's size classes) |
 | Widget settings forms | Generated from the widget registry |
 
 **Editor layout:**
@@ -98,7 +98,7 @@ thread with its own asyncio loop; providers, discovery and USB watching are task
 │  Media ▸ Music│                               │                      │
 │  …            │                               │                      │
 ├───────────────┴───────────────────────────────┴──────────────────────┤
-│ Weather location · Phone options · Paired phones · Export / Import    │
+│ Weather location · Phone options · Export / Import · Diagnostics      │
 └──────────────────────────────────────────────────────────────────────┘
 ```
 
@@ -171,7 +171,7 @@ hud/
 │   │   ├── pool.py                  the 2-thread pool for blocking calls
 │   │   ├── diagnostics.py           HUD's own CPU, RAM, threads
 │   │   ├── devpage.html             live-data test page (only with --dev)
-│   │   └── editor/                  index.html, editor.css, editor.js, previews/, vendor/gridstack/
+│   │   └── editor/                  index.html, editor.css, editor.js, vendor/gridstack/
 │   └── tests/
 ├── app/                             Flutter
 │   ├── pubspec.yaml
