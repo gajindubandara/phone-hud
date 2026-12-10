@@ -1,0 +1,198 @@
+{
+  "version": 1,
+  "settingTypes": {
+    "bool": "true / false",
+    "number": "min, max, step",
+    "choice": "one of options",
+    "text": "maxLength",
+    "color": "#RRGGBB",
+    "sensors": "list of sensor ids from the machine's capabilities; empty = automatic",
+    "drives": "list of drive letters from the machine's capabilities; empty = all"
+  },
+  "widgets": [
+    {
+      "type": "clock",
+      "name": "Clock",
+      "icon": "schedule",
+      "category": "Time",
+      "topics": [],
+      "needsMachine": false,
+      "minSize": { "w": 2, "h": 1 },
+      "maxSize": { "w": 8, "h": 8 },
+      "defaultSize": { "w": 4, "h": 3 },
+      "settings": [
+        { "key": "hour24", "label": "24-hour", "type": "bool", "default": true },
+        { "key": "seconds", "label": "Seconds", "type": "bool", "default": true },
+        { "key": "showDate", "label": "Date", "type": "bool", "default": true },
+        { "key": "dateFormat", "label": "Date format", "type": "choice", "default": "EEE d MMMM",
+          "options": ["EEE d MMMM", "EEEE d MMMM", "d MMM yyyy", "yyyy-MM-dd", "dd/MM/yyyy", "MM/dd/yyyy"] },
+        { "key": "color", "label": "Colour", "type": "color", "default": "#FFFFFF" },
+        { "key": "font", "label": "Font", "type": "choice", "default": "plain", "options": ["plain", "digital"] }
+      ]
+    },
+    {
+      "type": "machine-switcher",
+      "name": "Machine switcher",
+      "icon": "devices",
+      "category": "Connection",
+      "topics": [],
+      "needsMachine": false,
+      "minSize": { "w": 2, "h": 1 },
+      "maxSize": { "w": 8, "h": 2 },
+      "defaultSize": { "w": 4, "h": 1 },
+      "settings": [
+        { "key": "showConnection", "label": "Show connection type", "type": "bool", "default": true },
+        { "key": "whenOne", "label": "With one machine on", "type": "choice", "default": "status",
+          "options": ["status", "hide"] }
+      ]
+    },
+    {
+      "type": "weather",
+      "name": "Weather",
+      "icon": "partly_cloudy_day",
+      "category": "Time",
+      "topics": [],
+      "needsMachine": false,
+      "minSize": { "w": 1, "h": 1 },
+      "maxSize": { "w": 8, "h": 4 },
+      "defaultSize": { "w": 4, "h": 2 },
+      "settings": [
+        { "key": "forecast", "label": "Forecast", "type": "choice", "default": "hours", "options": ["hours", "days", "none"] },
+        { "key": "count", "label": "Hours / days shown", "type": "number", "default": 4, "min": 1, "max": 7, "step": 1 }
+      ]
+    },
+    {
+      "type": "music",
+      "name": "Music",
+      "icon": "music_note",
+      "category": "Media",
+      "topics": ["media", "volume"],
+      "needsMachine": true,
+      "minSize": { "w": 1, "h": 1 },
+      "maxSize": { "w": 8, "h": 8 },
+      "defaultSize": { "w": 4, "h": 3 },
+      "settings": [
+        { "key": "showArt", "label": "Show album picture", "type": "bool", "default": true },
+        { "key": "showVolume", "label": "Show volume", "type": "bool", "default": true },
+        { "key": "showApp", "label": "Show app name", "type": "bool", "default": true }
+      ]
+    },
+    {
+      "type": "process-list",
+      "name": "Process list",
+      "icon": "list",
+      "category": "System",
+      "topics": ["processes"],
+      "needsMachine": true,
+      "minSize": { "w": 2, "h": 3 },
+      "maxSize": { "w": 8, "h": 8 },
+      "defaultSize": { "w": 4, "h": 6 },
+      "settings": [
+        { "key": "sort", "label": "Sort by", "type": "choice", "default": "cpu", "options": ["cpu", "mem", "name"] },
+        { "key": "grouped", "label": "Group by name", "type": "bool", "default": true },
+        { "key": "rows", "label": "Rows", "type": "number", "default": 20, "min": 5, "max": 50, "step": 1 },
+        { "key": "showSearch", "label": "Show search", "type": "bool", "default": true }
+      ]
+    },
+    {
+      "type": "cpu",
+      "name": "CPU",
+      "icon": "memory",
+      "category": "Resources",
+      "topics": ["cpu", "temps"],
+      "needsMachine": true,
+      "minSize": { "w": 1, "h": 1 },
+      "maxSize": { "w": 8, "h": 4 },
+      "defaultSize": { "w": 4, "h": 2 },
+      "settings": [
+        { "key": "showCores", "label": "Show cores", "type": "bool", "default": true },
+        { "key": "showChart", "label": "Show chart", "type": "bool", "default": true }
+      ]
+    },
+    {
+      "type": "memory",
+      "name": "Memory",
+      "icon": "storage",
+      "category": "Resources",
+      "topics": ["memory"],
+      "needsMachine": true,
+      "minSize": { "w": 1, "h": 1 },
+      "maxSize": { "w": 4, "h": 4 },
+      "defaultSize": { "w": 2, "h": 2 },
+      "settings": [
+        { "key": "showChart", "label": "Show chart", "type": "bool", "default": true }
+      ]
+    },
+    {
+      "type": "gpu",
+      "name": "GPU",
+      "icon": "developer_board",
+      "category": "Resources",
+      "topics": ["gpu"],
+      "needsMachine": true,
+      "minSize": { "w": 1, "h": 1 },
+      "maxSize": { "w": 8, "h": 4 },
+      "defaultSize": { "w": 2, "h": 2 },
+      "settings": [
+        { "key": "showChart", "label": "Show chart", "type": "bool", "default": true },
+        { "key": "showExtras", "label": "Show temperature, power, fan (NVIDIA)", "type": "bool", "default": true }
+      ]
+    },
+    {
+      "type": "temperatures",
+      "name": "Temperatures",
+      "icon": "thermostat",
+      "category": "Resources",
+      "topics": ["temps", "gpu"],
+      "needsMachine": true,
+      "minSize": { "w": 1, "h": 1 },
+      "maxSize": { "w": 4, "h": 4 },
+      "defaultSize": { "w": 2, "h": 2 },
+      "settings": [
+        { "key": "sensors", "label": "Sensors", "type": "sensors", "default": [] },
+        { "key": "warnAbove", "label": "Warn above (°C)", "type": "number", "default": 85, "min": 40, "max": 110, "step": 1 }
+      ]
+    },
+    {
+      "type": "disks",
+      "name": "Disks",
+      "icon": "hard_drive",
+      "category": "Resources",
+      "topics": ["disks"],
+      "needsMachine": true,
+      "minSize": { "w": 2, "h": 1 },
+      "maxSize": { "w": 8, "h": 4 },
+      "defaultSize": { "w": 2, "h": 2 },
+      "settings": [
+        { "key": "drives", "label": "Drives", "type": "drives", "default": [] }
+      ]
+    },
+    {
+      "type": "network",
+      "name": "Network",
+      "icon": "network_check",
+      "category": "Resources",
+      "topics": ["network"],
+      "needsMachine": true,
+      "minSize": { "w": 1, "h": 1 },
+      "maxSize": { "w": 8, "h": 4 },
+      "defaultSize": { "w": 2, "h": 2 },
+      "settings": [
+        { "key": "showChart", "label": "Show chart", "type": "bool", "default": true },
+        { "key": "showIp", "label": "Show IP address", "type": "bool", "default": true }
+      ]
+    },
+    {
+      "type": "battery",
+      "name": "Battery",
+      "icon": "battery_full",
+      "category": "Resources",
+      "topics": ["battery"],
+      "needsMachine": true,
+      "minSize": { "w": 1, "h": 1 },
+      "maxSize": { "w": 2, "h": 2 },
+      "defaultSize": { "w": 2, "h": 2 },
+      "settings": []
+    }
+  ]
+}

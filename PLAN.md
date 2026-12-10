@@ -98,7 +98,8 @@ Details: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 | Widgets | Shared registry `widgets.json`; size classes XS–XL; 12 widgets in version 1 | SCREENS-AND-WIDGETS |
 | Weather | Location set in the editor; the phone fetches Open-Meteo directly | AGENT |
 | Temperatures | GPU via NVML on the desktop; everything else through LibreHardwareMonitor, optional | AGENT |
-| Connection | Wi-Fi (UDP discovery) and USB (`adb reverse`) | CONNECTION |
+| Connection | Wi-Fi (UDP discovery) and USB (`adb reverse`). Until pairing and HTTPS exist (phase 6) the phone uses USB only and the agent stays on `127.0.0.1` (decided 2026-12-10, instead of plain HTTP on Wi-Fi) | CONNECTION, SECURITY §4 |
+| Phone app packages | Only `http` and Material; settings, app folder and keep-screen-on in a few lines of own code; charts with `CustomPainter` (2026-12-10) | ARCHITECTURE |
 | Security | 6-digit pairing code, then a per-phone key; HTTPS with a pinned self-signed certificate; pairing only when opened; editor on a separate `127.0.0.1` port | SECURITY |
 | Performance | Hard budgets: agent ≤ 0.1 % CPU / 60 MB idle, ≤ 0.5 % / 80 MB in use; zip ≤ 45 MB; APK ≤ 16 MB (CPU and RAM matter most); 60 fps on the Huawei; checked every phase | PERFORMANCE |
 | Project folder | `d:\Projects\Personal\hud`; reference: `d:\Projects\Personal\phonebox` | CLAUDE.md |

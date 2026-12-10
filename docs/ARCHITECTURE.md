@@ -114,15 +114,18 @@ thread with its own asyncio loop; providers, discovery and USB watching are task
 | Weather | Open-Meteo forecast API (no key) |
 | Wi-Fi discovery | built-in `dart:io` `RawDatagramSocket` |
 | Stored keys | `flutter_secure_storage` |
-| Settings | `shared_preferences` |
-| Layout document and caches | JSON files in the app's folder (`path_provider`) |
-| Keep the screen on | `wakelock_plus` |
+| Settings | a small JSON file in the app's folder (`prefs.dart`) |
+| Layout document and caches | JSON files in the app's folder (path from `MainActivity.kt`) |
+| Keep the screen on | `FLAG_KEEP_SCREEN_ON` in `MainActivity.kt` |
 | Night dim | `screen_brightness` |
-| Line charts | `fl_chart` |
-| State | built-in `ChangeNotifier` |
+| Line charts, core bars | built-in `CustomPainter` (`widgets/common.dart`) |
+| State | built-in `ChangeNotifier`, one per topic |
 
-The only native code: a small Kotlin platform channel in `MainActivity.kt` to take a `WifiManager.MulticastLock`
-([CONNECTION.md §2](CONNECTION.md#2-finding-computers-on-wi-fi)).
+The only native code is `MainActivity.kt`: it keeps the screen on, gives Dart the app's folder (channel
+`hud/platform`), and later takes a `WifiManager.MulticastLock`
+([CONNECTION.md §2](CONNECTION.md#2-finding-computers-on-wi-fi)). Phase 4 replaced `shared_preferences`,
+`path_provider` and `wakelock_plus` with these few lines: together they added 0.7 MB to the APK (a JNI library, Android
+DataStore) for three strings, one folder path and one window flag.
 
 ## 5. Project layout
 
@@ -174,19 +177,25 @@ hud/
 │   ├── pubspec.yaml
 │   ├── assets/widgets.json          copied from shared/ by the build
 │   ├── lib/
-│   │   ├── main.dart
-│   │   ├── connection/              finder.dart, agent_client.dart, pairings.dart, machines.dart
-│   │   ├── layout/                  layout_model.dart, layout_store.dart, layout_sync.dart,
-│   │   │                            screen_list.dart (shared + machine screens), screen_view.dart, size_class.dart
-│   │   ├── data/                    topics.dart, weather.dart
-│   │   ├── widgets/                 one file per widget type + registry.dart
-│   │   └── ui/                      pair_dialog.dart, settings_page.dart
-│   └── android/app/src/main/kotlin/.../MainActivity.kt   MulticastLock channel only
+│   │   ├── main.dart                start, full screen, rotation, pause when hidden
+│   │   ├── platform.dart, prefs.dart  app folder (from MainActivity.kt), the phone's own settings
+│   │   ├── frame_stats.dart         profile builds only: frame times to logcat (HUDSTAT)
+│   │   ├── connection/              agent_client.dart (HTTP + event stream), link.dart (connect, sync, stream,
+│   │   │                            reconnect); later finder.dart, pairings.dart, machines.dart
+│   │   ├── layout/                  layout_store.dart (cache, merge, shared + machine screens), layout_sync.dart,
+│   │   │                            widget_registry.dart, size_class.dart
+│   │   ├── data/                    topics.dart (patches, 60-point histories), weather.dart
+│   │   ├── widgets/                 common.dart, registry.dart, clock, switcher, weather_tile, music,
+│   │   │                            process_list, resources (CPU, Memory, GPU, Temperatures, Disks, Network, Battery)
+│   │   └── ui/                      hud_page.dart (PageView), screen_view.dart (grid), settings_page.dart;
+│   │                                later pair_dialog.dart
+│   ├── test/                        layout_test.dart (merge rules as the agent, size classes, patches)
+│   └── android/app/src/main/kotlin/.../MainActivity.kt   keep screen on, app folder; later MulticastLock
 └── scripts/
     ├── setup-dev.ps1                laptop: .venv + pip install
     ├── build-agent.ps1              HUD.exe + bundled adb → dist/HUD-<version>.zip
     ├── bench-agent.ps1              5-minute load test against the PERFORMANCE budgets
     ├── install-agent.ps1            shipped in the zip
     ├── uninstall-agent.ps1          shipped in the zip
-    └── build-app.ps1                copies widgets.json, flutter build apk → dist/hud-<version>.apk
+    └── build-app.ps1                copies widgets.json, arm64 release APK, size check; -Install
 ```

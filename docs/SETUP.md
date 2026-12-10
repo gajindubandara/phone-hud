@@ -42,14 +42,19 @@ GridStack.js (MIT), downloaded once into `agent/hud/editor/vendor/gridstack/`. N
 
 ```yaml
 dependencies:
-  http:
-  flutter_secure_storage:
-  shared_preferences:
-  path_provider:
-  wakelock_plus:
-  screen_brightness:
-  fl_chart:
+  http:                     # phase 4
+  material_ui:              # phase 4 (Flutter 3.50's Material library, from the template)
+  flutter_secure_storage:   # phase 6
+  screen_brightness:        # night dim, later
 ```
+
+Settings, the app's folder and keeping the screen on need no package ([ARCHITECTURE.md](ARCHITECTURE.md)); charts
+are drawn with `CustomPainter`.
+
+Build: `.\scripts\build-app.ps1` (copies `shared/widgets.json` into `app/assets/`, builds the arm64 release APK,
+fails above the 18 MB ceiling; `-Install` puts it on the phone). `app/android/gradle.properties` sets
+`kotlin.incremental=false`: with the project on D: and the pub cache on C:, Kotlin's incremental caches fail
+("Could not close incremental caches").
 
 ### 1.5 Desktop PC (runs `HUD.exe` only)
 

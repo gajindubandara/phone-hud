@@ -75,7 +75,9 @@ hold.
 | **Build only what's visible** | `PageView` builds the current screen and its neighbours only; screens further away are disposed. |
 | **Subscribe only for the screen on display** | Swiping changes the topic list (with a 1 s delay, so fast swiping doesn't churn). |
 | **Repaint only what changed** | Each widget in its own `RepaintBoundary`; data in small `ValueNotifier`s so a CPU update repaints only the CPU widget. |
-| **Cheap drawing** | No blur, no shadows, no opacity animations; solid colours; `const` widgets; charts limited to 60 points and drawn with `CustomPainter` if `fl_chart` proves too heavy. |
+| **Cheap drawing** | No blur, no shadows, no opacity animations; solid colours; `const` widgets; charts limited to 60 points and drawn with `CustomPainter`, which repaints straight from its history without rebuilding widgets (no `fl_chart`). |
+| **Neighbours built ahead** | `PageView(allowImplicitScrolling: true)` builds the next and previous screen before a swipe reaches them, so a swipe never builds a screen mid-animation. Their topics stay unsubscribed until they are on display. |
+| **Few packages** | Only `http` and Material. Settings, the app folder and keep-screen-on are a few lines in `prefs.dart` / `MainActivity.kt` instead of three plugins (less code loaded at start, 0.7 MB smaller APK). |
 | **Images at display size** | Album pictures decoded with `cacheWidth` matching the widget size. |
 | **Clock** | Repaints once a second, only the text. |
 | **Pause when hidden** | When the app is paused or the screen is off: close the stream, stop the 5 s checks of other machines, release the MulticastLock. |

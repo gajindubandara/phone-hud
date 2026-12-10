@@ -13,10 +13,13 @@ data (clock, weather, music, processes, resources) from whichever computer is se
 
 ## Status
 
-**Phase 3 done (2026-12-10)**, not committed yet. Layout document: `shared/widgets.json` (12 widgets),
-`agent/hud/layout/` (model + rules, store with backup, defaults, merge), `GET /api/layout`, `POST /api/layout/sync`,
-`layout` event. 71 tests. Live temperatures (LibreHardwareMonitor, skipped by the user) and NVIDIA readings are
-still untested. Next: phase 4 (the Flutter phone app draws screens), only when the user asks.
+**Phase 4 done (2026-12-10)**, not committed yet. Flutter app in `app/`: connects over USB (`adb reverse tcp:47801
+tcp:47801`, agent on 127.0.0.1 until phase 6), syncs and caches the layout, draws all 12 widgets in portrait and
+landscape, ends processes, weather from Open-Meteo (location set through the sync route: Katugastota, Kandy).
+Huawei: 110 MB RAM, 1.1–1.4 s start, APK 15.6 MB, swiping ≈ 60 fps with a few 17–25 ms frames. 71 agent tests +
+7 Dart tests. Build with `scripts/build-app.ps1`; phone tests read `HUDSTAT` lines (profile builds) from logcat.
+Live temperatures (LibreHardwareMonitor, skipped by the user) and NVIDIA readings are still untested. Next: phase 5
+(screen editor), only when the user asks.
 
 Tick the boxes in the roadmap as work gets done, and update this Status section at the end of each phase.
 

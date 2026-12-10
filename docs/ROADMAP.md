@@ -110,17 +110,34 @@ hand-edited file is refused with a clear message; the merge tests pass.
 | Merge tests | ✓ revision / later `updatedAt` / `updatedBy` rules, agreeing both ways; newer sections stored, older ones answered; another machine's section carried; this machine's capabilities kept when its section is edited elsewhere; a bad section refuses the whole sync |
 | Tests | 71 passing |
 
-## Phase 4: Phone app draws screens (laptop only, by IP)
+## Phase 4: Phone app draws screens (laptop only, over USB)
 
-- [ ] Grid renderer, portrait and landscape, size classes, swipe between screens, shared + machine screens
-- [ ] Widgets: Clock, Machine switcher (one machine for now), Weather, Music, Process list, CPU, Memory, GPU,
+- [x] Grid renderer, portrait and landscape, size classes, swipe between screens, shared + machine screens
+- [x] Widgets: Clock, Machine switcher (one machine for now), Weather, Music, Process list, CPU, Memory, GPU,
       Temperatures, Disks, Network, Battery
-- [ ] Temporary IP field; agent listens on the network; firewall rules
-- [ ] Full screen, keep awake, rotation setting, layout and weather caches
+- [x] Temporary address field. *Changed:* instead of the agent listening on the network with firewall rules (plain
+      HTTP on Wi-Fi before pairing exists), the phone uses USB with `adb reverse tcp:47801 tcp:47801` and the agent
+      stays on `127.0.0.1` until phase 6 ([SECURITY.md §4](SECURITY.md#4-encryption-https-with-a-pinned-certificate))
+- [x] Full screen, keep awake, rotation setting, layout and weather caches
 
 **Done when:** the Huawei shows Home, Processes and Resources with live data in both orientations; rotating switches
 layouts; ending a process works; the clock and weather still show with the laptop off. Profile build on the
 Huawei: smooth swiping (≈ 60 fps), app RAM ≤ 120 MB, APK ≤ 16 MB.
+
+**Phase 4 results** (2026-12-10, Huawei over USB, laptop agent):
+
+| Check | Result |
+|---|---|
+| Home, Processes, Resources with live data, portrait and landscape | ✓ each orientation uses its own placements; layout synced from the agent on connect |
+| Rotating switches layouts | ✓ (rotation forced with `settings put system user_rotation`) |
+| Ending a process | ✓ a test `PING.EXE`: tap → *End* → "Ended PING.EXE", gone on the laptop, logged by the agent |
+| Laptop off (USB tunnel removed, app restarted) | ✓ clock and weather (cached) show; status "offline"; computer widgets "—"; reconnects by itself within ~10 s when the agent is back |
+| Weather | ✓ Open-Meteo for Katugastota, Kandy (set through the sync route until the editor exists) |
+| Swiping (profile build, 12 swipes per orientation) | ≈ 60 fps: raster p50 5–9 ms, p90 8–16 ms; 2–11 frames per 5 s over 16.7 ms (mostly 17–25 ms) |
+| App RAM (`dumpsys meminfo` TOTAL PSS) | 110 MB portrait / 110 MB landscape (≤ 120) ✓ |
+| Cold start to a drawn screen | 1.1–1.4 s (≤ 2 s) ✓ |
+| Release APK (arm64) | 15.6 MB (≤ 16) ✓, after dropping three plugins (16.3 MB with them) |
+| Tests | 7 Dart tests (merge rules matched against the agent's, size classes, patches, date formats) |
 
 ## Phase 5: Screen editor
 

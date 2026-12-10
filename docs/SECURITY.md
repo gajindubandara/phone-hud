@@ -61,6 +61,9 @@ Limits: 5 wrong codes → pairing locked for 1 minute and the code is replaced; 
   never leaves the computer). Implemented as a second listener: `127.0.0.1:47803` for the editor, so the network
   listener has no editor routes at all.
 - The phone's Android network security config **forbids cleartext** traffic; Open-Meteo is HTTPS.
+  *Until phase 6* (pairing and HTTPS), cleartext is allowed only to `127.0.0.1` / `localhost`
+  (`res/xml/network_security_config.xml`): the phone reaches the agent over USB with `adb reverse tcp:47801
+  tcp:47801`, so the traffic stays inside the cable and the agent stays on loopback. Phase 6 removes that exception.
 - New certificate (e.g. after deleting `tls\`): every phone must pair again. Shown clearly in the tray.
 
 ## 5. The editor
