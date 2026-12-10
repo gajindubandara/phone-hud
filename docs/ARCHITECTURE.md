@@ -169,6 +169,7 @@ hud/
 │   │   ├── discovery.py             UDP beacon and probe answers
 │   │   ├── usb.py                   adb track-devices + adb reverse (bundled adb first; tied to HUD by a job)
 │   │   ├── tray.py                  icon, pairing code, Edit screens…, quit
+│   │   ├── window.py                opens the editor in an Edge app window (else the default browser)
 │   │   ├── settings.py
 │   │   ├── pool.py                  the 2-thread pool for blocking calls
 │   │   ├── diagnostics.py           HUD's own CPU, RAM, threads

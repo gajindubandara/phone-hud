@@ -30,10 +30,17 @@ Remove-NetFirewallRule -Group 'HUD' -ErrorAction SilentlyContinue
 New-NetFirewallRule -Group 'HUD' -DisplayName 'HUD (phone, TCP 47801)' -Direction Inbound -Action Allow -Profile Private -Program '$exe' -Protocol TCP -LocalPort 47801 | Out-Null
 New-NetFirewallRule -Group 'HUD' -DisplayName 'HUD (discovery, UDP 47802)' -Direction Inbound -Action Allow -Profile Private -Program '$exe' -Protocol UDP -LocalPort 47802 | Out-Null
 "@
-Write-Host 'Adding the firewall rules (Windows asks for permission)...'
-$p = Start-Process powershell -Verb RunAs -Wait -PassThru -WindowStyle Hidden `
-    -ArgumentList '-NoProfile', '-ExecutionPolicy', 'Bypass', '-Command', $rules
-if ($p.ExitCode -ne 0) { Write-Warning 'The firewall rules were not added: phones can still connect by USB.' }
+# An update keeps the same path, so the rules from the last install still fit: no admin prompt then.
+$have = @(Get-NetFirewallRule -Group 'HUD' -ErrorAction SilentlyContinue | Where-Object {
+        ($_ | Get-NetFirewallApplicationFilter).Program -eq $exe -and $_.Profile -eq 'Private' })
+if ($have.Count -eq 2) {
+    Write-Host 'Firewall rules already in place.'
+} else {
+    Write-Host 'Adding the firewall rules (Windows asks for permission)...'
+    $p = Start-Process powershell -Verb RunAs -Wait -PassThru -WindowStyle Hidden `
+        -ArgumentList '-NoProfile', '-ExecutionPolicy', 'Bypass', '-Command', $rules
+    if ($p.ExitCode -ne 0) { Write-Warning 'The firewall rules were not added: phones can still connect by USB.' }
+}
 
 # 3. Start with Windows, and a Start menu entry (so Windows search finds HUD).
 foreach ($folder in [Environment]::GetFolderPath('Startup'), [Environment]::GetFolderPath('Programs')) {

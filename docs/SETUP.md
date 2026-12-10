@@ -128,7 +128,7 @@ HUD-<version>.zip
    4. starts `HUD.exe`; the tray icon appears
 3. Pair the phone (CONNECTION §5).
 
-**Update:** run the new zip's `install-agent.ps1`. Settings, layout and paired phones live in `%APPDATA%\HUD` and are
+**Update:** run the new zip's `install-agent.ps1` (no admin prompt when the firewall rules are already there). Settings, layout and paired phones live in `%APPDATA%\HUD` and are
 kept. **Remove:** `uninstall-agent.ps1` (asks whether to delete `%APPDATA%\HUD` too).
 
 ## 5. The phone app

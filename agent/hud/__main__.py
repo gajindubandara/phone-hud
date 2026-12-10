@@ -110,9 +110,9 @@ def main(argv: list[str] | None = None) -> int:
         server.should_exit = editor.should_exit = True
 
     def edit(page: str = "") -> None:
-        import webbrowser
+        from .window import open_editor
 
-        webbrowser.open(f"http://127.0.0.1:{args.editor_port}/editor/{page}")
+        open_editor(f"http://127.0.0.1:{args.editor_port}/editor/{page}")
 
     def pair() -> None:
         # The code and the check code are shown in the editor; opening it there opens pairing.

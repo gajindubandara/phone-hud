@@ -89,7 +89,7 @@ Details: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 | Desktop agent | Python 3.13, Starlette + uvicorn + psutil, tray icon (FastAPI dropped 2026-12-10: +12 MB RAM for unused API docs) | ARCHITECTURE |
 | Agent delivery | `HUD.exe` (PyInstaller `--onedir`, Nuitka as fallback) in a zip with an install script; no Python needed on the target; `adb` bundled | SETUP |
 | Phone app | Flutter, Android 8+ (`minSdk 26`), portrait and landscape | ARCHITECTURE |
-| Screen editor | Web page served by the agent, only reachable from the computer itself; GridStack.js | AGENT |
+| Screen editor | Web page served by the agent, only reachable from the computer itself; GridStack.js. Opens in its own window (Edge app mode: no address bar, own taskbar entry; costs HUD nothing; 2026-12-11), else a browser tab | AGENT |
 | Grid | 4 × 8 cells portrait, 8 × 4 landscape; separate placement per orientation | SCREENS-AND-WIDGETS |
 | Screens | **Shared** screens + **per-machine** screens in one layout document; the phone shows the shared ones plus the selected machine's own | SCREENS-AND-WIDGETS |
 | Machine choice | One machine on → used automatically. Both on → **machine switcher on Home** (under the clock) appears; plugging in USB selects that machine | CONNECTION |
