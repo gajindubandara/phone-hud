@@ -1,0 +1,50 @@
+# Builds HUD.exe (PyInstaller, onedir) and zips it with adb and the install scripts (SETUP §3).
+#   .\scripts\build-agent.ps1         ->  dist\HUD-<version>.zip  (and the folder dist\agent\HUD)
+$ErrorActionPreference = 'Stop'
+function Stop-AdbFrom($folder) {
+    # HUD's adb starts an adb server that runs from HUD's folder and keeps its files in use: stop it.
+    $adb = Join-Path $folder 'tools\adb\adb.exe'
+    if (Test-Path $adb) { try { & $adb kill-server 2>$null | Out-Null } catch {} }
+    Get-Process adb -ErrorAction SilentlyContinue | Where-Object { $_.Path -like "$folder\*" } | Stop-Process -Force
+}
+$root = Split-Path $PSScriptRoot -Parent
+$agent = Join-Path $root 'agent'
+$py = Join-Path $agent '.venv\Scripts\python.exe'
+$dist = Join-Path $root 'dist'
+$out = Join-Path $dist 'agent'
+Stop-AdbFrom (Join-Path $out 'HUD')
+
+$version = (& $py -c "import sys; sys.path.insert(0, r'$agent'); import hud; print(hud.__version__)").Trim()
+Write-Host "Building HUD $version"
+
+$ErrorActionPreference = 'Continue'  # PyInstaller logs to stderr; the exit code decides
+& $py -m PyInstaller --noconfirm --clean --log-level WARN `
+    --distpath $out --workpath (Join-Path $root 'build\agent\work') (Join-Path $agent 'hud.spec')
+if ($LASTEXITCODE -ne 0) { throw 'PyInstaller failed' }
+$ErrorActionPreference = 'Stop'
+$hud = Join-Path $out 'HUD'
+
+# adb for the USB cable (usb.py looks in tools\adb next to HUD.exe first).
+$pt = Join-Path $env:LOCALAPPDATA 'Android\Sdk\platform-tools'
+$adbDir = New-Item -ItemType Directory -Force (Join-Path $hud 'tools\adb')
+foreach ($f in 'adb.exe', 'AdbWinApi.dll', 'AdbWinUsbApi.dll', 'NOTICE.txt') {
+    $src = Join-Path $pt $f
+    if (Test-Path $src) { Copy-Item $src $adbDir -Force }
+    elseif ($f -ne 'NOTICE.txt') { throw "$src not found: install platform-tools (Android Studio's SDK Manager)" }
+}
+
+# The zip: HUD\, install-agent.ps1, uninstall-agent.ps1.
+$stage = Join-Path $out 'zip'
+Remove-Item $stage -Recurse -Force -ErrorAction SilentlyContinue
+New-Item -ItemType Directory $stage | Out-Null
+Copy-Item $hud $stage -Recurse
+Copy-Item (Join-Path $PSScriptRoot 'install-agent.ps1'), (Join-Path $PSScriptRoot 'uninstall-agent.ps1') $stage
+$zip = Join-Path $dist "HUD-$version.zip"
+Remove-Item $zip -Force -ErrorAction SilentlyContinue
+Add-Type -AssemblyName System.IO.Compression.FileSystem
+[IO.Compression.ZipFile]::CreateFromDirectory($stage, $zip, [IO.Compression.CompressionLevel]::Optimal, $false)
+Remove-Item $stage -Recurse -Force
+
+$folderMB = [math]::Round(((Get-ChildItem $hud -Recurse -File | Measure-Object Length -Sum).Sum) / 1MB, 1)
+$zipMB = [math]::Round((Get-Item $zip).Length / 1MB, 1)
+Write-Host "HUD folder: $folderMB MB; zip: $zip ($zipMB MB)"

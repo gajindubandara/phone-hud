@@ -1,5 +1,5 @@
-// Machine switcher. Buttons per machine come with the second machine (phase 7); with one machine it is a status
-// line (`● Laptop · USB`) or nothing, as set.
+// Machine switcher (CONNECTION §4): a button per machine when two or more paired machines are on (the selected one
+// highlighted, a tap selects); otherwise a status line (`● Laptop · USB`), or nothing, as set.
 
 import 'package:material_ui/material_ui.dart';
 
@@ -19,6 +19,8 @@ class SwitcherWidget extends StatelessWidget {
     return ListenableBuilder(
       listenable: Listenable.merge([link, hud.layout]),
       builder: (context, _) {
+        final on = link.machinesOn;
+        if (on.length >= 2 && link.problem == LinkProblem.none) return _buttons(context, hud, link, on);
         if (cell.settings['whenOne'] == 'hide' && link.online) return const SizedBox.shrink();
         final (color, word) = switch ((link.problem, link.state)) {
           (LinkProblem.notPaired, _) => (warnColor, 'not paired'),
@@ -52,5 +54,42 @@ class SwitcherWidget extends StatelessWidget {
         );
       },
     );
+  }
+
+  Widget _buttons(BuildContext context, Hud hud, Link link, List<String> on) {
+    final showHow = cell.settings['showConnection'] != false;
+    return Row(children: [
+      for (final id in on) ...[
+        if (id != on.first) const SizedBox(width: 6),
+        Expanded(
+          child: GestureDetector(
+            onTap: () => link.choose(id),
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+              decoration: BoxDecoration(
+                color: id == link.machineId ? const Color(0xFF1D3442) : tileColor,
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: id == link.machineId ? cpuColor : Colors.transparent, width: 2),
+              ),
+              child: Center(
+                child: FittedBox(
+                  child: Row(mainAxisSize: MainAxisSize.min, children: [
+                    Icon(Icons.circle,
+                        size: 14,
+                        color: id == link.machineId && !link.online ? upColor : okColor),
+                    const SizedBox(width: 8),
+                    Text(
+                      [link.paired[id]?.name ?? hud.layout.machineName(id), if (showHow) link.via(id) ?? '…']
+                          .join(' · '),
+                      style: const TextStyle(color: Colors.white, fontSize: 20),
+                    ),
+                  ]),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ],
+    ]);
   }
 }

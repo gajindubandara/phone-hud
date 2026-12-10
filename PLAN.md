@@ -7,8 +7,8 @@ live data from the machine you pick on its home screen. It connects over Wi-Fi o
 - **Phone app:** Flutter (Dart)
 - **Desktop agent and screen editor:** Python 3.13 (the editor is a web page the agent serves on the computer)
 
-Status: plan done; phase 0 tools installed (Android Studio, Flutter 3.50.2, one `adb`); no code yet. Last updated
-2026-12-10. Current progress: [docs/ROADMAP.md](docs/ROADMAP.md).
+Status: phases 0–6 done; phase 7 (packaging, second machine, USB) built and tested on the laptop, the desktop still
+to install. Last updated 2026-12-10. Current progress: [docs/ROADMAP.md](docs/ROADMAP.md).
 
 ## Documents
 

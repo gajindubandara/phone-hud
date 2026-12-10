@@ -24,6 +24,16 @@ Threads: HUD's own (Python) threads are the strict limit: the main/tray thread, 
 running the total was 14. Changed on 2026-12-10 after measuring: "≤ 6 total" → "≤ 4 / ≤ 10" (phase 1) → "≤ 4 / ≤ 16"
 (phase 2).
 
+USB adds two processes outside these numbers: `adb track-devices` (a child of HUD: 1 thread, ~2 MB private, no CPU
+while nothing is plugged in or out; a job object ends it with HUD, even when HUD is ended forcibly) and the adb
+server it starts if none runs (16 MB working set, 4 MB private, 12 threads, measured 2026-12-10). The server is
+shared with Android Studio and other tools and stays up after HUD quits, as adb servers do. `"usb": false` in
+settings.json turns both off.
+
+Packaged `HUD.exe` (phase 7, laptop): both listeners up 0.4 s after start; 65 MB working set / 45 MB private /
+9 threads with the phone on Home, 80 MB / 52 MB / 12 threads on the Resources screen (the source agent: 69 MB). That
+is at the 80 MB target; phase 8's budget check looks at it again.
+
 | Size | Target | Ceiling |
 |---|---|---|
 | Zip download | ≤ 45 MB | 70 MB |

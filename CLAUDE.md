@@ -13,6 +13,13 @@ data (clock, weather, music, processes, resources) from whichever computer is se
 
 ## Status
 
+**Phase 7 in progress (2026-12-10), not committed.** Built and tested on the laptop with a simulated desktop (a
+second agent: `HUD_HOME` in a test folder, ports 47811/47813): switcher, selection rules, layout sync, USB watcher
+(`usb.py`, `"usb": false` turns it off), cable moves. `scripts\build-agent.ps1` → `dist\HUD-0.1.0.zip` (31 MB);
+Installed on the laptop with the zip's `install-agent.ps1` (`%LOCALAPPDATA%\HUD\app`, Startup shortcut, firewall group
+`HUD`); it now runs as `HUD.exe`, so don't start the source agent on 47801 alongside it. Left: the real desktop (Smart
+App Control, install, pair). The phone still has "Desktop (sim)" paired (forget it there).
+
 **Phase 6 done (2026-12-10)**, committed. The agent serves HTTPS (self-signed, `%APPDATA%\HUD\tls`, check code
 `C68C 0322`) on all networks (Wi-Fi access setting `wifi` in settings.json), needs a paired phone's key for everything
 but `/api/info` and `/api/pair`, and sends a UDP beacon. Pairing: editor *Phones & pairing* (tray *Pair a phone…*).

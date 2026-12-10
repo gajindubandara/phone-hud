@@ -3,3 +3,5 @@ pytest
 pip-audit
 pip-tools
 httpx  # Starlette's TestClient
+# Phase 7: packages the agent as HUD.exe (scripts\build-agent.ps1)
+pyinstaller

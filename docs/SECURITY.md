@@ -132,6 +132,13 @@ Limits: 5 wrong codes → pairing locked for 1 minute and the code is replaced; 
 - On the laptop (2026-12-10) the Wi-Fi is set to **Public** and an older firewall rule (not made by HUD) lets
   `python.exe` accept connections on Public networks, so the development agent is reachable on any Wi-Fi. HUD
   still needs a key for everything; `HUD.exe` (phase 7) gets its own Private-only rules.
+- `install-agent.ps1` adds two inbound rules in the group `HUD`, each limited to `HUD.exe` in
+  `%LOCALAPPDATA%\HUD\app`, the **Private** profile and one port (TCP 47801, UDP 47802). `uninstall-agent.ps1`
+  removes the group. They are the only changes that need an admin prompt.
+- USB: the agent runs only `adb track-devices` and `adb -s <serial> reverse tcp:47801 tcp:47801`; the tunnel ends on
+  the phone's `127.0.0.1`, so it adds no listener on the computer. The phone trusts what answers there only if its
+  certificate is one it paired with. The bundled `adb` is Google's platform-tools copy; the build includes its
+  `NOTICE.txt`.
 
 ## 10. Phone app
 

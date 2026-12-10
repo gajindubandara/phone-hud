@@ -141,7 +141,8 @@ hud/
 ├── agent/                           Python
 │   ├── requirements.txt
 │   ├── requirements-dev.txt
-│   ├── hud.spec                     PyInstaller recipe
+│   ├── hud.spec                     PyInstaller recipe (icon from the tray drawing, editor + widgets.json as data)
+│   ├── hud_main.py                  HUD.exe's entry script
 │   ├── hud/
 │   │   ├── __main__.py              start-up: tray on the main thread, server in a thread
 │   │   ├── server.py                Starlette app, routes, request guard
@@ -166,7 +167,7 @@ hud/
 │   │   │   ├── volume.py            master volume (pycaw)
 │   │   │   └── capabilities.py      drives, sensors, GPU kind, battery (for the editor)
 │   │   ├── discovery.py             UDP beacon and probe answers
-│   │   ├── usb.py                   adb track-devices + adb reverse
+│   │   ├── usb.py                   adb track-devices + adb reverse (bundled adb first; tied to HUD by a job)
 │   │   ├── tray.py                  icon, pairing code, Edit screens…, quit
 │   │   ├── settings.py
 │   │   ├── pool.py                  the 2-thread pool for blocking calls
@@ -191,7 +192,7 @@ hud/
 │   │   └── ui/                      hud_page.dart (PageView), screen_view.dart (grid), settings_page.dart,
 │   │                                pair_page.dart
 │   ├── test/                        layout_test.dart (merge rules as the agent, size classes, patches)
-│   └── android/app/src/main/kotlin/.../MainActivity.kt   keep screen on, app folder; later MulticastLock
+│   └── android/app/src/main/kotlin/.../MainActivity.kt   keep screen on, app folder, MulticastLock, sealed keys
 └── scripts/
     ├── setup-dev.ps1                laptop: .venv + pip install
     ├── build-agent.ps1              HUD.exe + bundled adb → dist/HUD-<version>.zip

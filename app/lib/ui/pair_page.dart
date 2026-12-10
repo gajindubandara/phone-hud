@@ -73,7 +73,7 @@ class _PairPageState extends State<PairPage> {
             contentPadding: EdgeInsets.zero,
             leading: const Icon(Icons.usb),
             title: const Text('Over the USB cable'),
-            subtitle: const Text('Needs "adb reverse tcp:47801 tcp:47801" on the computer (automatic later)'),
+            subtitle: const Text('Plug the phone into the computer with USB debugging on; HUD sets up the cable by itself'),
             onTap: () => _pair(Link.usbAddress),
           ),
           const Divider(height: 28),

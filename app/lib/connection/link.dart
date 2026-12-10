@@ -1,7 +1,10 @@
 // The connection to the selected machine: find it (USB, Wi-Fi beacon, last address, typed address), connect over
 // pinned HTTPS with the phone's key, sync the layout, keep one event stream open for the topics of the screen on
 // display, and reconnect when it drops. Nothing runs while the app is paused (PERFORMANCE §3: no background work
-// with the screen off). One selected machine for now; the switcher between two comes in phase 7.
+// with the screen off).
+//
+// With two paired machines, a light check every 5 s (`GET /api/info`, on kept-alive connections) tells which are on
+// and which one is at the other end of the USB cable; the selection rules of CONNECTION §4 run on its results.
 
 import 'dart:async';
 
@@ -18,16 +21,29 @@ import 'secrets.dart';
 /// Why the phone isn't connected, when it is something the user must act on.
 enum LinkProblem { none, notPaired, identityChanged }
 
+/// A paired machine that answered lately, and how.
+@immutable
+class Seen {
+  const Seen(this.address, this.at);
+  final String address;
+  final DateTime at;
+  bool get usb => address == Link.usbAddress;
+}
+
 class Link extends ChangeNotifier {
   Link(this.prefs, this.layout, this.topics, this.paired)
       : manualAddress = prefs.getString('address') ?? '',
         machineId = prefs.getString('machineId') {
     if (machineId == null || !paired.containsKey(machineId)) machineId = paired.keys.firstOrNull ?? machineId;
+    preferred = machineId;
     problem = paired.isEmpty ? LinkProblem.notPaired : LinkProblem.none;
     finder.onBeacon = _beacon;
   }
 
   static const usbAddress = '127.0.0.1:47801';
+  static const watchEvery = Duration(seconds: 5);
+  static const switchAfter = Duration(seconds: 8); // the selected one silent this long → the other one
+  static const seenFor = Duration(seconds: 12); // a machine counts as on for this long after it answered
   static const appVersion = '0.1.0';
 
   final Prefs prefs;
@@ -44,6 +60,19 @@ class Link extends ChangeNotifier {
 
   /// The selected machine: the one connected, or the last one seen (its screens still show while it is off).
   String? machineId;
+
+  /// The machine chosen last (tap in the switcher, USB plugged in): selected again whenever it is on.
+  String? preferred;
+
+  /// Paired machines that answered lately, other than through the open connection.
+  final Map<String, Seen> seen = {};
+  String? _usbId; // the machine at the other end of the cable, if any
+  bool _usbKnown = false; // false until the first look after start: a cable already in is not "plugged in"
+  Timer? _watch;
+  bool _watching = false;
+  DateTime? _offlineSince;
+  bool _everOnline = false;
+  final Map<String, AgentClient> _probes = {};
   LinkState state = LinkState.offline;
   LinkProblem problem = LinkProblem.none;
   String? lastError;
@@ -66,7 +95,50 @@ class Link extends ChangeNotifier {
   void _set(LinkState s) {
     if (state == s) return;
     state = s;
+    if (s == LinkState.online) {
+      _offlineSince = null;
+      _everOnline = true;
+    } else {
+      _offlineSince ??= DateTime.now();
+    }
     notifyListeners();
+  }
+
+  /// The machines that are on now, selected one included: what the switcher shows.
+  List<String> get machinesOn {
+    final now = DateTime.now();
+    return [
+      for (final id in paired.keys)
+        if ((id == machineId && online) || (seen[id] != null && now.difference(seen[id]!.at) < seenFor)) id,
+    ];
+  }
+
+  /// How a machine is reached now: 'USB', 'Wi-Fi', or null if it is off.
+  String? via(String id) {
+    if (id == machineId && online) return viaUsb ? 'USB' : 'Wi-Fi';
+    final s = seen[id];
+    if (s == null || DateTime.now().difference(s.at) >= seenFor) return null;
+    return s.usb ? 'USB' : 'Wi-Fi';
+  }
+
+  /// A tap in the switcher.
+  Future<void> choose(String id) async {
+    if (!paired.containsKey(id)) return;
+    preferred = id;
+    await prefs.setString('machineId', id);
+    _switchTo(id);
+  }
+
+  void _switchTo(String id) {
+    if (id == machineId && state != LinkState.offline) return;
+    debugPrint('selecting ${paired[id]?.name}');
+    machineId = id;
+    problem = LinkProblem.none;
+    _drop(retry: false);
+    _offlineSince = DateTime.now();
+    _failures = 0;
+    notifyListeners();
+    unawaited(connect());
   }
 
   /// This phone's rotation choice: `layout` (as set in the editor), `auto`, `portrait` or `landscape`.
@@ -94,7 +166,7 @@ class Link extends ChangeNotifier {
     paired[m.id] = m;
     await Secrets.save(paired);
     if (address != usbAddress) await prefs.setString('addr.${m.id}', address);
-    machineId = m.id;
+    machineId = preferred = m.id;
     await prefs.setString('machineId', m.id);
     problem = LinkProblem.none;
     notifyListeners();
@@ -104,7 +176,10 @@ class Link extends ChangeNotifier {
   /// Forget a computer on this phone (the computer still lists the phone until it is removed there).
   Future<void> forget(String id) async {
     paired.remove(id);
+    seen.remove(id);
+    _probes.remove(id)?.close();
     await Secrets.save(paired);
+    if (preferred == id) preferred = paired.keys.firstOrNull;
     if (machineId == id) {
       _drop(retry: false);
       machineId = paired.keys.firstOrNull;
@@ -160,7 +235,9 @@ class Link extends ChangeNotifier {
         return;
       } on IdentityChanged {
         c.close();
-        changed = true;
+        // Another paired machine answering there (the cable moved, an address now another's) is not a changed
+        // identity: this one is just not there.
+        if (!_isPaired(c.pin.presented)) changed = true;
       } on AgentError catch (e) {
         c.close();
         if (attempt != _attempt) return;
@@ -184,19 +261,107 @@ class Link extends ChangeNotifier {
     _scheduleRetry();
   }
 
+  bool _isPaired(String? fingerprint) => paired.values.any((m) => m.fingerprint == fingerprint);
+
   /// The computer no longer knows this phone's key (removed in the editor): forget it, show "not paired".
   Future<void> _unpaired(PairedMachine m) async {
     debugPrint('${m.name} refused the key: not paired any more');
     _drop(retry: false);
     paired.remove(m.id);
+    seen.remove(m.id);
     await Secrets.save(paired);
     problem = paired.isEmpty ? LinkProblem.notPaired : LinkProblem.none;
     lastError = '${m.name} removed this phone';
+    if (preferred == m.id) preferred = paired.keys.firstOrNull;
     if (paired.isNotEmpty) {
       machineId = paired.keys.first;
       reconnect();
     }
     notifyListeners();
+  }
+
+  // --- which machines are on (CONNECTION §4) ------------------------------------------------------------------
+
+  Future<void> _check() async {
+    if (_watching || _paused || paired.isEmpty) return;
+    _watching = true;
+    try {
+      // Who is at the other end of the USB cable? (Skipped while the open connection is that cable.)
+      String? usb;
+      if (online && viaUsb) {
+        usb = machineId;
+      } else {
+        usb = await _probeUsb();
+      }
+      final plugged = _usbKnown && usb != null && usb != _usbId;
+      _usbId = usb;
+      _usbKnown = true;
+      if (usb != null) seen[usb] = Seen(usbAddress, DateTime.now());
+
+      // The other paired machines, on their Wi-Fi addresses.
+      for (final m in paired.values) {
+        if (m.id == usb || (m.id == machineId && online)) continue;
+        final addr = finder.found[m.id]?.address ?? prefs.getString('addr.${m.id}');
+        if (addr == null || addr.isEmpty) continue;
+        if (await _probe(m, addr)) seen[m.id] = Seen(addr, DateTime.now());
+      }
+      if (_paused) return;
+      _decide(plugged ? usb : null);
+      notifyListeners(); // dots and buttons in the switcher
+    } finally {
+      _watching = false;
+    }
+  }
+
+  /// The selection rules: USB plugged in → that machine (once); the chosen one back → it; the selected one silent
+  /// for 8 s (or never reached since start) → another one that is on.
+  void _decide(String? plugged) {
+    final on = machinesOn;
+    if (plugged != null && plugged == machineId && online && !viaUsb) {
+      debugPrint('cable reaches ${paired[plugged]?.name}: moving the connection to it');
+      return reconnect(); // the cable comes first in _candidates
+    }
+    if (plugged != null && plugged != machineId) {
+      preferred = plugged;
+      unawaited(prefs.setString('machineId', plugged));
+      return _switchTo(plugged);
+    }
+    if (preferred != null && preferred != machineId && on.contains(preferred)) return _switchTo(preferred!);
+    final since = _offlineSince;
+    if (online || since == null) return;
+    if (on.contains(machineId)) return; // it answers: the connection is on its way
+    if (_everOnline && DateTime.now().difference(since) < switchAfter) return;
+    final other = on.where((id) => id != machineId).firstOrNull;
+    if (other != null) _switchTo(other);
+  }
+
+  /// `/api/info` on the cable without knowing who answers: trusted only if the certificate is one paired with.
+  Future<String?> _probeUsb() async {
+    final c = AgentClient(usbAddress, pin: Pin()); // records whatever certificate is there
+    try {
+      final info = await c.getJson('/api/info').timeout(const Duration(seconds: 3));
+      final m = paired[info['id']];
+      return m != null && m.fingerprint == c.pin.fingerprint ? m.id : null;
+    } catch (_) {
+      return null;
+    } finally {
+      c.close();
+    }
+  }
+
+  Future<bool> _probe(PairedMachine m, String addr) async {
+    var c = _probes[m.id];
+    if (c == null || c.address != addr) {
+      c?.close();
+      c = _probes[m.id] = AgentClient(addr, pin: Pin(m.fingerprint), key: m.key);
+    }
+    try {
+      final info = await c.getJson('/api/info').timeout(const Duration(seconds: 3));
+      return info['id'] == m.id;
+    } catch (_) {
+      _probes.remove(m.id)?.close();
+      return false;
+    }
   }
 
   /// A beacon from the selected machine while offline: try now instead of waiting for the retry timer.
@@ -282,15 +447,30 @@ class Link extends ChangeNotifier {
     _paused = true;
     _retry?.cancel();
     _wantTimer?.cancel();
+    _watch?.cancel();
     _drop(retry: false);
+    for (final c in _probes.values) {
+      c.close();
+    }
+    _probes.clear();
+    seen.clear();
+    _usbId = null;
+    _usbKnown = false;
     unawaited(finder.stop());
   }
 
   void resume() {
     _paused = false;
     _failures = 0;
+    _everOnline = false;
+    _offlineSince = DateTime.now();
+    // The last chosen machine first (CONNECTION §4: app start).
+    if (preferred != null && paired.containsKey(preferred)) machineId = preferred;
     unawaited(finder.start());
     unawaited(connect());
+    _watch?.cancel();
+    _watch = Timer.periodic(watchEvery, (_) => unawaited(_check()));
+    Timer(const Duration(seconds: 2), () => unawaited(_check())); // a first look soon after start
   }
 
   @override

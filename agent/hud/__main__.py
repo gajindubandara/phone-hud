@@ -75,7 +75,7 @@ def main(argv: list[str] | None = None) -> int:
         )
 
     # Phone listener: HTTPS on every network (Wi-Fi and USB), or on 127.0.0.1 only when Wi-Fi access is off.
-    phone_app = create_app(s, discovery_port=DISCOVERY_PORT if s.wifi else None, port=args.port)
+    phone_app = create_app(s, discovery_port=DISCOVERY_PORT if s.wifi else None, port=args.port, usb=s.usb)
     editor_app = create_editor_app(phone_app, args.editor_port, identity=ident)
     server = uvicorn.Server(config(phone_app, args.port, "on", host="0.0.0.0" if s.wifi else "127.0.0.1",
                                    ssl_certfile=str(ident.cert), ssl_keyfile=str(ident.key)))

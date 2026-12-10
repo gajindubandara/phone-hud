@@ -33,6 +33,9 @@ class Pin {
   String? fingerprint;
   bool mismatch = false;
 
+  /// The certificate refused last: another paired computer's (just not the one asked for), or a stranger's.
+  String? presented;
+
   bool accept(X509Certificate cert) {
     final fp = sha256.convert(cert.der).toString();
     if (fingerprint == null) {
@@ -41,6 +44,7 @@ class Pin {
     }
     if (fp == fingerprint) return true;
     mismatch = true;
+    presented = fp;
     return false;
   }
 }

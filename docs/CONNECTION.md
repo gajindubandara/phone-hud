@@ -31,10 +31,17 @@ The `id` is a random value the agent creates once and saves, so the phone recogn
 
 ## 3. USB
 
-1. The agent watches for a phone with `adb track-devices` (bundled `adb`, or the one on `PATH`).
-2. When an authorised phone appears, the agent runs `adb reverse tcp:47801 tcp:47801`.
+1. The agent (`usb.py`) watches for phones with `adb track-devices`. It uses the `adb` bundled next to `HUD.exe`
+   (`tools\adb`), else the one on `PATH`, else the Android SDK's; no `adb` → no USB, nothing else changes.
+   `settings.json` `"usb": false` turns the watcher off.
+2. When an authorised phone appears, the agent runs `adb -s <serial> reverse tcp:47801 tcp:47801`. If `adb` stops,
+   the agent starts it again after 5 s. The log names a phone only by the last 4 characters of its serial.
 3. On the phone, `https://127.0.0.1:47801` now reaches that machine through the cable.
-4. The phone checks `127.0.0.1:47801/api/info` every few seconds; the `id` in the answer says which machine it is.
+4. Every 5 s the phone asks `127.0.0.1:47801/api/info` who is on the cable (skipped while its open connection is that
+   cable). The answer is trusted only if the certificate is one the phone paired with; the `id` says which machine.
+5. A cable already in when the app starts does not count as "plugged in"; a new machine at the other end does.
+6. When the cable reaches the selected machine but the phone is connected to it over Wi-Fi, the phone moves the
+   connection to the cable.
 
 ## 4. Choosing the machine
 
@@ -64,14 +71,17 @@ App start            → select the last selected machine if it answers,
                        else none ("No computer": cached layout, computer widgets show "—")
 Tap in the switcher  → select that machine (saved as "last selected")
 USB cable plugged in → select the machine at the other end of the cable (once; you can still switch away)
-Selected machine stops answering for 10 s
+Selected machine stops answering for 8 s
                      → select the other machine if it answers, else "No computer";
                        when the last selected machine comes back, switch back to it
 ```
 
 - Selecting another machine closes the old stream and opens one to the new machine; the screens after the
   `machineSlot` change to the new machine's.
-- A machine that is on but not paired shows in the switcher as "New: tap to pair".
+- A machine is "on" if it answered within the last 12 s (the selected one: while its stream is open).
+- Not built: an unpaired machine is not shown in the switcher; pair it from the pairing page.
+- Measured in phase 7 with a 10 s wait: moved to the other machine after about 15 s (the 5 s checks add up to 5 s),
+  back within 6 s. The wait is now 8 s.
 
 ## 5. Pairing and security
 

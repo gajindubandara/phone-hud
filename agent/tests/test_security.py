@@ -281,3 +281,14 @@ def test_probe_gets_an_answer_over_udp():
         return json.loads(data)
 
     assert asyncio.run(run())["id"] == "abc"
+
+
+# --- USB ---------------------------------------------------------------------------------------------------------
+
+def test_adb_device_list_parsing():
+    from hud.usb import _short, parse_devices
+
+    assert parse_devices("DKJ9X18402G11428\tdevice\nemulator-5554\toffline\n") == {
+        "DKJ9X18402G11428": "device", "emulator-5554": "offline"}
+    assert parse_devices("") == {}
+    assert _short("DKJ9X18402G11428") == "…1428"  # serials stay out of the log

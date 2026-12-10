@@ -201,8 +201,10 @@ async def _http_error(request: Request, exc: Exception) -> Response:
 
 
 def create_app(settings: Settings, hub: Hub | None = None, store=None, auth: Auth | None = None,
-               allowed_hosts: set[str] | None = None, discovery_port: int | None = None, port: int = 47801):
-    """discovery_port: send the Wi-Fi beacon on this UDP port (None: no beacon, as in tests or with Wi-Fi off)."""
+               allowed_hosts: set[str] | None = None, discovery_port: int | None = None, port: int = 47801,
+               usb: bool = False):
+    """discovery_port: send the Wi-Fi beacon on this UDP port (None: no beacon, as in tests or with Wi-Fi off).
+    usb: watch for phones on USB and point their 127.0.0.1:port at this computer (adb reverse)."""
     from .layout.store import LayoutError, LayoutStore
     from .settings import data_dir
 
@@ -422,11 +424,19 @@ def create_app(settings: Settings, hub: Hub | None = None, store=None, auth: Aut
 
             beacon = Beacon(settings.id, settings.name, port, discovery_port)
             await beacon.start()
+        watch = None
+        if usb:
+            from .usb import UsbWatch
+
+            watch = UsbWatch(port)
+            await watch.start()
         log.info("HUD %s listening (machine %r, id %s)", __version__, settings.name, settings.id)
         yield
         caps_task.cancel()
         if beacon:
             await beacon.stop()
+        if watch:
+            await watch.stop()
         for ids in list(phone_streams.values()):
             for ev in ids:
                 ev.set()

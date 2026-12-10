@@ -100,7 +100,8 @@ installed**: Python, every package, the editor's files, `widgets.json`, the HUD 
   (`winrt.*`, `comtypes`, `pycaw`, `uvicorn`'s protocol modules).
 - The script copies `adb.exe`, `AdbWinApi.dll` and `AdbWinUsbApi.dll` from platform-tools into `HUD/tools/adb/`
   (fine for personal use; check the platform-tools licence before sharing HUD publicly).
-- It zips the result: `dist/HUD-<version>.zip`, about **40–70 MB**.
+- It zips the result: `dist/HUD-<version>.zip`. Phase 7: **31 MB** zip, 64 MB folder (`dist/agent/HUD`).
+- It first stops an adb server running from `dist/agent/HUD` (left by a test run), which would keep `adb.exe` locked.
 
 ```
 HUD-<version>.zip
@@ -119,8 +120,10 @@ HUD-<version>.zip
 
 1. Copy the zip to the computer and unzip it.
 2. Right-click `install-agent.ps1` › *Run with PowerShell*. It:
-   1. copies `HUD/` to `%LOCALAPPDATA%\HUD\app`
-   2. adds the firewall rules for Private networks, TCP 47801 and UDP 47802 (one admin prompt)
+   1. stops a running `HUD.exe` (and an adb server running from its folder) and copies `HUD/` to
+      `%LOCALAPPDATA%\HUD\app`
+   2. adds the firewall rules for Private networks, TCP 47801 and UDP 47802, for `HUD.exe` only (one admin prompt;
+      declined → phones can still use USB)
    3. puts a `HUD` shortcut in the Startup folder
    4. starts `HUD.exe`; the tray icon appears
 3. Pair the phone (CONNECTION §5).

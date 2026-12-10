@@ -63,11 +63,10 @@ class _SettingsPageState extends State<SettingsPage> {
           for (final m in link.paired.values)
             ListTile(
               contentPadding: EdgeInsets.zero,
-              leading: Icon(Icons.circle,
-                  size: 14, color: m.id == link.machineId && link.online ? okColor : dimText),
-              title: Text(m.name),
+              leading: Icon(Icons.circle, size: 14, color: link.via(m.id) != null ? okColor : dimText),
+              title: Text(m.name + (m.id == link.machineId ? ' (selected)' : '')),
               subtitle: Text('Check code ${checkCode(m.fingerprint)}'
-                  '${m.id == link.machineId && link.online ? ' · ${link.viaUsb ? 'USB' : link.address}' : ''}'),
+                  '${link.via(m.id) == null ? '' : ' · ${link.via(m.id)}'}'),
               trailing: IconButton(
                   tooltip: 'Forget', icon: const Icon(Icons.link_off), onPressed: () => _forget(link, m)),
             ),

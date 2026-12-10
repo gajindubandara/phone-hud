@@ -200,11 +200,12 @@ and editor requests from another device or with a foreign `Host` are refused.
 
 ## Phase 7: Packaging, second machine, USB, sync
 
-- [ ] `hud.spec`, `build-agent.ps1`, `install-agent.ps1`; test `HUD.exe` on the laptop first
+- [x] `hud.spec`, `build-agent.ps1`, `install-agent.ps1` (+ `uninstall-agent.ps1`); `HUD.exe` tested on the laptop;
+  the zip's `install-agent.ps1` run there (installed, rules added, Startup shortcut, phone connected over USB)
 - [ ] Check Smart App Control on the desktop (off or Evaluation); install the zip there and pair
-- [ ] Machine switcher with both machines; selection rules (CONNECTION §4)
-- [ ] Layout sync through the phone (CONNECTION §6)
-- [ ] `usb.py` with the bundled `adb`; plugging in selects that machine
+- [x] Machine switcher with both machines; selection rules (CONNECTION §4)
+- [x] Layout sync through the phone (CONNECTION §6)
+- [x] `usb.py` with the bundled `adb`; plugging in selects that machine
 
 **Done when:**
 - only the laptop on → the phone selects it by itself
@@ -212,6 +213,27 @@ and editor requests from another device or with a foreign `Host` are refused.
 - the selected one shut down → the phone moves to the other within about 10 s, and back when it returns
 - the desktop's Resources screen edited on the laptop's editor → shows on the phone once it selects the desktop
 - plugged into the desktop by USB → the switcher shows `Desktop · USB` selected
+
+**Results (2026-12-10), with a second agent on the laptop standing in for the desktop** (`HUD_HOME` in a test folder,
+ports 47811/47813, name "Desktop (sim)"; the real desktop is still to do):
+
+| Check | Result |
+|---|---|
+| Only the laptop on | ✓ selected by itself (USB) |
+| Both on | ✓ switcher "gaji-lap · USB" \| "Desktop (sim) · Wi-Fi"; a tap switches, Resources changes with it |
+| Selected one stopped | ✓ the other selected after ~15 s (wait then 10 s, now 8 s); back within 6 s when it returned |
+| Desktop's Resources edited in the laptop's editor | ✓ background changed (rev 2) → reached the sim agent through the phone → shown when the sim was selected |
+| Cable moved to the desktop | ✓ (tunnel pointed at the sim) "Desktop (sim) · USB" selected within 4–8 s; moved back → "gaji-lap · USB" |
+| Cable reaches the selected machine while on Wi-Fi | moves the connection to the cable (found in testing, added) |
+| `HUD.exe` | 31 MB zip / 64 MB folder; up in 0.4 s; every topic works frozen (media, volume, GPU, processes…); 65 MB / 9 threads on Home, 80 MB / 12 threads on Resources |
+| adb | the watcher reverses the port by itself; a forcibly ended `HUD.exe` used to leave `adb track-devices` running: now tied to HUD by a job object |
+| Tests | 104 agent (1 new: adb output parsing), 9 Dart |
+
+Installed on the laptop from the zip (2026-12-10): copied to `%LOCALAPPDATA%\HUD\app`, two Private-only firewall
+rules, Startup shortcut, `HUD.exe` running, phone connected over USB. The laptop's Wi-Fi is Public, so the rules don't
+open Wi-Fi there.
+
+Left for the desktop: Smart App Control, `install-agent.ps1`, pairing, the real checks above.
 
 ## Phase 8: Version 1 polish
 
@@ -229,3 +251,5 @@ and editor requests from another device or with a foreign `Host` are refused.
 - Process icons
 - Themes (accent colour, font) per screen
 - Battery care reminder for the phone (unplug at 80 %, plug in at 50 %)
+- Removing a machine's section from the layout (a forgotten or test machine's screens stay, synced everywhere)
+- Unpaired machines in the switcher as "New: tap to pair" (CONNECTION §4)
