@@ -13,7 +13,7 @@ data (clock, weather, music, processes, resources) from whichever computer is se
 
 ## Status
 
-**Phase 7 in progress (2026-12-10), not committed.** Built and tested on the laptop with a simulated desktop (a
+**Phase 7 in progress (2026-12-10)**, laptop part committed (85a0745). Built and tested on the laptop with a simulated desktop (a
 second agent: `HUD_HOME` in a test folder, ports 47811/47813): switcher, selection rules, layout sync, USB watcher
 (`usb.py`, `"usb": false` turns it off), cable moves. `scripts\build-agent.ps1` → `dist\HUD-0.1.0.zip` (31 MB);
 Installed on the laptop with the zip's `install-agent.ps1` (`%LOCALAPPDATA%\HUD\app`, Startup shortcut, firewall group
