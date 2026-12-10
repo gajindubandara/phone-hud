@@ -1,0 +1,91 @@
+# Performance budgets
+
+[Back to the plan](../PLAN.md)
+
+HUD runs all day on two computers and an old phone, so it has hard limits. Each phase checks them (§4); a change that
+breaks a budget is fixed before moving on.
+
+## 1. Budgets
+
+### 1.1 Agent (each computer)
+
+| Measure | Idle (no phone connected) | Phone connected, normal screen | Phone on the Processes screen | Hard ceiling |
+|---|---|---|---|---|
+| CPU (average, % of the whole CPU) | ≤ 0.1 % | ≤ 0.5 % | ≤ 1.5 % | 3 % |
+| RAM (working set) | ≤ 60 MB | ≤ 80 MB | ≤ 90 MB | 120 MB |
+| Threads | ≤ 6 | ≤ 8 | ≤ 8 | — |
+| Network to the phone | 0 | ≤ 2 KB/s | ≤ 6 KB/s | — |
+| Disk writes | only on save / log lines | same | same | — |
+| Start-up to tray icon | ≤ 3 s | | | 5 s |
+
+| Size | Target | Ceiling |
+|---|---|---|
+| Zip download | ≤ 45 MB | 70 MB |
+| Installed folder | ≤ 90 MB | 130 MB |
+
+### 1.2 Phone app (Huawei Y6 Prime 2018)
+
+| Measure | Target | Ceiling |
+|---|---|---|
+| APK size (one ABI) | ≤ 16 MB (raised from 12 MB on 2026-12-10: an almost empty app is already 13.8 MB, 10.8 MB of it the Flutter engine. Size is the least important budget; CPU and RAM come first) | 18 MB |
+| RAM (app total) | ≤ 120 MB | 180 MB |
+| Swiping between screens | 60 fps, no dropped frames visible | 45 fps |
+| Widget updates | ≤ 1 per second per widget | — |
+| Cold start to a drawn screen (cached layout) | ≤ 2 s | 3 s |
+| Background work with the screen off | none | none |
+
+### 1.3 Editor
+
+Costs nothing while closed (it is only static files). While open: a normal web page; the agent's budgets above still
+hold.
+
+## 2. How the agent stays light
+
+| Technique | Detail |
+|---|---|
+| **Nothing runs without a subscriber** | Each topic's sampler starts when the first phone subscribes and stops 10 s after the last one leaves. With no phone connected, only the discovery beacon (one small UDP packet every 3 s) and the tray run. |
+| **One sampler per topic** | Several subscribers share one reading; never one loop per phone. |
+| **Event-driven where possible** | Media and volume use Windows events (`winrt` session events, Core Audio callbacks), not polling. USB uses `adb track-devices` (a blocking stream), not repeated `adb devices`. |
+| **Reuse handles** | One `win32pdh` query opened once and refreshed; NVML initialised once, only on NVIDIA machines; `psutil.Process` objects cached between process-list refreshes. |
+| **Cheap process list** | `psutil.process_iter(attrs=[…])` with only the needed fields; names and icons cached by pid; the list is sent as compact arrays, not one object per process. |
+| **Small messages** | Only changed values per event; numbers rounded (1 decimal); keys short in stream events; album pictures sent once per song, by id, resized to ≤ 300 px. |
+| **One event loop** | All providers are asyncio tasks in uvicorn's loop; blocking Windows calls go to a small thread pool (max 2). |
+| **No heavy imports at start** | `nvidia-ml-py`, `winrt` and `pycaw` imported only when their topic first starts. |
+| **Quiet logging** | INFO level, rotated at 1 MB, no per-sample lines. |
+| **No layout validation on hot paths** | `pydantic` runs only when a layout is saved or synced. |
+
+**Packaging size** (`hud.spec`):
+
+- Exclude what isn't used: `tkinter`, `unittest`, `pydoc`, `test`, `lib2to3`, `email` extras, Pillow image plugins
+  except PNG/JPEG/ICO.
+- No UPX compression (it makes antivirus false alarms much more likely).
+- Report the folder size after every build; fail the build script above the ceiling.
+
+## 3. How the phone stays smooth
+
+| Technique | Detail |
+|---|---|
+| **Build only what's visible** | `PageView` builds the current screen and its neighbours only; screens further away are disposed. |
+| **Subscribe only for the screen on display** | Swiping changes the topic list (with a 1 s delay, so fast swiping doesn't churn). |
+| **Repaint only what changed** | Each widget in its own `RepaintBoundary`; data in small `ValueNotifier`s so a CPU update repaints only the CPU widget. |
+| **Cheap drawing** | No blur, no shadows, no opacity animations; solid colours; `const` widgets; charts limited to 60 points and drawn with `CustomPainter` if `fl_chart` proves too heavy. |
+| **Images at display size** | Album pictures decoded with `cacheWidth` matching the widget size. |
+| **Clock** | Repaints once a second, only the text. |
+| **Pause when hidden** | When the app is paused or the screen is off: close the stream, stop the 5 s checks of other machines, release the MulticastLock. |
+| **Small APK** | `flutter build apk --release --split-per-abi --obfuscate --split-debug-info=…`; install only the APK for the phone's ABI; no unused packages; Material icons tree-shaken (default in release). |
+
+**The phone's ABI:** many budget Huawei phones run 32-bit Android even on a 64-bit chip. Check once with
+`adb shell getprop ro.product.cpu.abilist` and install the matching APK (`armeabi-v7a` or `arm64-v8a`).
+
+## 4. Measuring
+
+| What | How | When |
+|---|---|---|
+| Agent CPU and RAM | Built-in self-report: the editor's *Diagnostics* panel shows HUD's own CPU %, RAM, threads, active topics and the time each sampler takes (`psutil.Process()` on itself) | Every phase from 1 |
+| Agent under load | `scripts/bench-agent.ps1`: subscribes to all topics for 5 minutes, records average and peak CPU/RAM, fails above the budgets | Phases 2, 4, 7, 8 |
+| Agent idle | Leave it running 10 minutes with no phone; check Task Manager / Diagnostics | Phases 1, 7 |
+| Package size | Printed by `build-agent.ps1` and `build-app.ps1` | Every build |
+| Phone frame rate and memory | `flutter run --profile` + DevTools (performance overlay, memory tab) on the Huawei | Phases 4, 5, 7, 8 |
+| Phone APK size | `flutter build apk --analyze-size` | Phase 4, 8 |
+
+Results are written into [ROADMAP.md](ROADMAP.md) next to the phase, so later changes can be compared.

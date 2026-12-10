@@ -1,0 +1,154 @@
+# Set-up, packaging and requirements
+
+[Back to the plan](../PLAN.md)
+
+## 1. Requirements
+
+### 1.1 Laptop (development and build machine)
+
+| Requirement | Status (2026-12-10) | How to get it |
+|---|---|---|
+| Windows 10/11, 64-bit | ✅ | — |
+| Python 3.13 (64-bit) | ✅ installed | — |
+| Git | ✅ installed | — |
+| Android platform-tools (`adb`) | ✅ the Android SDK's copy, on the user `PATH` | Keep only this one (two different versions restart each other's adb server); update it in SDK Manager |
+| Smart App Control off | ✅ done | — |
+| Android Studio (Android SDK 35 or newer, build-tools, command-line tools) | ✅ installed (SDK 36) | `winget install Google.AndroidStudio`, then its SDK Manager |
+| Android NDK 28.2.13676358 (needed by Flutter's Gradle build) | ✅ installed | `android sdk install "ndk/28.2.13676358"` (`cmdline-tools\latest\bin\android.exe`; `sdkmanager` now forwards to it and uses `ndk/<version>` names) |
+| Flutter SDK (stable) | ✅ 3.50.2 at `C:\src\flutter` | Not on winget: `git clone https://github.com/flutter/flutter.git -b stable C:\src\flutter`, add `C:\src\flutter\bin` to the user `PATH`, then `flutter doctor` |
+| LibreHardwareMonitor | optional | For CPU temperatures (AGENT §2.2) |
+| VS Code extensions: Python, Flutter, Dart | optional | — |
+
+### 1.2 Python packages (`agent/requirements.txt`)
+
+Versions are pinned when phase 1 starts.
+
+```
+fastapi
+uvicorn
+sse-starlette
+httpx
+cryptography
+psutil
+pywin32
+nvidia-ml-py
+winrt-Windows.Media.Control
+winrt-Windows.Foundation
+winrt-Windows.Storage.Streams
+pycaw
+comtypes
+pystray
+Pillow
+```
+
+Installed with `pip install --require-hashes -r requirements.txt` (exact versions and hashes are written when phase 1
+starts; see [SECURITY.md §8](SECURITY.md#8-supply-chain-and-updates)).
+
+`agent/requirements-dev.txt` (never shipped): `pytest`, `pip-audit`, `pyinstaller` (`nuitka` only if needed).
+
+### 1.3 Editor library
+
+GridStack.js (MIT), downloaded once into `agent/hud/editor/vendor/gridstack/`. No npm, no build step.
+
+### 1.4 Flutter packages (`app/pubspec.yaml`)
+
+```yaml
+dependencies:
+  http:
+  flutter_secure_storage:
+  shared_preferences:
+  path_provider:
+  wakelock_plus:
+  screen_brightness:
+  fl_chart:
+```
+
+### 1.5 Desktop PC (runs `HUD.exe` only)
+
+| Requirement | Why |
+|---|---|
+| Windows 10/11, 64-bit | `HUD.exe` is built for it |
+| NVIDIA driver | GPU temperature, power and fan (`nvml.dll` comes with it) |
+| Smart App Control off or in Evaluation | `HUD.exe` is not code-signed |
+| Home network set to **Private** in Windows | The firewall rules only open HUD on Private networks |
+| One admin prompt during install | To add the firewall rules |
+| LibreHardwareMonitor (optional) | CPU and other temperatures |
+| Python, libraries, adb | **Not needed**: all inside the `HUD` folder |
+
+### 1.6 Phone (Huawei Y6 Prime 2018)
+
+| Requirement | Why |
+|---|---|
+| Android 8.0 or later | `minSdk 26` |
+| Same Wi-Fi as the computers | Discovery and Wi-Fi connection |
+| USB debugging + *Allow ADB debugging in charge only mode* | Only for USB |
+| A data cable (not charge-only) | Only for USB |
+| *App launch* set to manual for HUD | So EMUI does not close it |
+
+## 2. Developing
+
+```powershell
+cd d:\Projects\Personal\hud
+.\scripts\setup-dev.ps1              # creates agent\.venv and installs requirements
+agent\.venv\Scripts\pythonw -m hud   # run the agent from source (tray icon appears)
+cd app; flutter run                  # run the phone app on the plugged-in phone
+```
+
+## 3. Packaging the agent as `HUD.exe`
+
+The finished agent is a folder with `HUD.exe`. It runs on a Windows PC with **no Python and no libraries
+installed**: Python, every package, the editor's files, `widgets.json`, the HUD code and `adb` are inside.
+
+```powershell
+.\scripts\build-agent.ps1        # runs: pyinstaller agent/hud.spec
+```
+
+- `hud.spec`: `--noconsole` (no console window), `--onedir` (a folder; starts faster and is flagged by antivirus far
+  less than `--onefile`), the icon, data files (editor, `widgets.json`), and hidden imports PyInstaller misses
+  (`winrt.*`, `comtypes`, `pycaw`, `uvicorn`'s protocol modules).
+- The script copies `adb.exe`, `AdbWinApi.dll` and `AdbWinUsbApi.dll` from platform-tools into `HUD/tools/adb/`
+  (fine for personal use; check the platform-tools licence before sharing HUD publicly).
+- It zips the result: `dist/HUD-<version>.zip`, about **40–70 MB**.
+
+```
+HUD-<version>.zip
+├── HUD/
+│   ├── HUD.exe
+│   ├── _internal/          Python + libraries + editor files
+│   └── tools/adb/          adb.exe, AdbWinApi.dll, AdbWinUsbApi.dll
+├── install-agent.ps1
+└── uninstall-agent.ps1
+```
+
+**If antivirus flags `HUD.exe`:** rebuild (each build differs slightly), then try Nuitka
+(`python -m nuitka --standalone --windows-console-mode=disable`); last resort, report a false positive to Microsoft.
+
+## 4. Installing the agent on a computer
+
+1. Copy the zip to the computer and unzip it.
+2. Right-click `install-agent.ps1` › *Run with PowerShell*. It:
+   1. copies `HUD/` to `%LOCALAPPDATA%\HUD\app`
+   2. adds the firewall rules for Private networks, TCP 47801 and UDP 47802 (one admin prompt)
+   3. puts a `HUD` shortcut in the Startup folder
+   4. starts `HUD.exe`; the tray icon appears
+3. Pair the phone (CONNECTION §5).
+
+**Update:** run the new zip's `install-agent.ps1`. Settings, layout and paired phones live in `%APPDATA%\HUD` and are
+kept. **Remove:** `uninstall-agent.ps1` (asks whether to delete `%APPDATA%\HUD` too).
+
+## 5. The phone app
+
+`.\scripts\build-app.ps1` copies `shared/widgets.json` into the app and builds `dist/hud-<version>.apk`, signed with
+a key kept **outside** the project folder (losing it means uninstalling before the next update).
+
+The build makes one APK per ABI (`--split-per-abi`). Find the phone's with
+`adb shell getprop ro.product.cpu.abilist` (budget Huawei phones often run 32-bit Android: `armeabi-v7a`) and
+install that one: `adb install dist\hud-<version>-armeabi-v7a.apk`.
+
+## 6. Phone set-up (Huawei Y6 Prime 2018)
+
+1. Install the APK.
+2. **Settings › Battery › App launch › HUD**: turn off *Manage automatically*, turn on all three switches.
+3. For USB: **Settings › System › Developer options**: *USB debugging* and *Allow ADB debugging in charge only mode*.
+4. Turn on auto-rotate in quick settings if HUD should follow the phone's orientation.
+5. Check the battery is not swollen before leaving it on the charger day and night.

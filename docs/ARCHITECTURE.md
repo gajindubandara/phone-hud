@@ -1,0 +1,186 @@
+# Architecture
+
+[Back to the plan](../PLAN.md)
+
+## 1. Parts
+
+```
+┌──────────────────── Phone: HUD app (Flutter) ────────────────────┐
+│  Screen renderer: draws a screen's grid, one widget per cell      │
+│  Widgets: Clock, Machine switcher, Weather, Music, Process list … │
+│  Connection layer: discovery, pairing, USB, selected machine      │
+│  Layout store: the layout document + cached data                  │
+└──────┬──────────────────────────────────────────┬─────────────────┘
+       │ USB: adb reverse → 127.0.0.1:47801       │ Wi-Fi: https://<pc-ip>:47801
+┌──────▼──────────────────────────┐   ┌───────────▼─────────────────┐
+│ HUD agent (Python): Desktop     │   │ HUD agent: Laptop           │
+│  • data providers               │   │  (same program)             │
+│  • layout store (layout.json)   │   │                             │
+│  • screen editor (web page)     │   │                             │
+│  • tray icon                    │   │                             │
+└─────────────────────────────────┘   └─────────────────────────────┘
+        ▲
+        │ http://127.0.0.1:47803/   (editor, browser on the same computer only)
+   You, designing screens
+```
+
+- **Agent**: one Python program, the same on both computers. Reads data, keeps the layout document, answers the
+  phone, serves the editor, sits in the tray.
+- **Screen editor**: a web page served by the agent, opened from the tray (*Edit screens…*). Reachable **only from
+  the computer itself** ([AGENT.md §4](AGENT.md#4-editor-security)). It edits the whole layout: shared screens and
+  every machine's own screens.
+- **Phone app**: draws the shared screens plus the selected machine's screens and updates live when the layout
+  changes. Weather and the clock work with no computer on.
+- **Layout document**: one JSON document held by both agents and the phone; sections are synced by revision
+  ([CONNECTION.md §6](CONNECTION.md#6-layout-sync)).
+
+## 2. Agent (Python 3.13)
+
+| Need | Package |
+|---|---|
+| Web server, JSON API, the editor's files | `fastapi`, `uvicorn` |
+| Live updates (server-sent events) | `sse-starlette` |
+| Outgoing HTTP (LibreHardwareMonitor, city search) | `httpx` |
+| CPU, RAM, disks, network, battery, processes, ending processes | `psutil` |
+| GPU load and memory on any GPU (Windows counters) | `pywin32` (`win32pdh`) |
+| NVIDIA temperature, power, fan, VRAM | `nvidia-ml-py` (only if an NVIDIA GPU is found) |
+| CPU, motherboard and drive temperatures | LibreHardwareMonitor's web server (optional) |
+| Now playing and media controls | `winrt-Windows.Media.Control`, `winrt-Windows.Foundation`, `winrt-Windows.Storage.Streams` |
+| Master volume and mute | `pycaw`, `comtypes` |
+| Tray icon, pairing code, menu | `pystray`, `Pillow` |
+| Validating layouts and every request body | `pydantic` (comes with FastAPI) |
+| HTTPS certificate (self-signed, pinned by the phone) | `cryptography` |
+| Wi-Fi discovery | built-in `socket` |
+| USB tunnel | built-in `subprocess` running `adb` (the copy next to `HUD.exe` first, then `PATH`) |
+| Tests | `pytest` (dev only) |
+| Building `HUD.exe` | `pyinstaller`, `nuitka` as fallback (dev only) |
+
+**Threads:** `pystray` owns the main thread (Windows needs this for the tray icon); `uvicorn` runs in a second
+thread with its own asyncio loop; providers, discovery and USB watching are tasks in that loop.
+
+**Running:** from source while developing (`.venv`, `pythonw -m hud`); everywhere else the packaged `HUD.exe`
+([SETUP.md](SETUP.md)).
+
+**Files on each computer:**
+
+| Path | Contents |
+|---|---|
+| `%APPDATA%\HUD\settings.json` | Agent id, machine name, paired phones (key hashes), options |
+| `%APPDATA%\HUD\layout.json` (+ `.bak`) | The layout document |
+| `%APPDATA%\HUD\tls\` | The agent's certificate and private key (current user only) |
+| `%LOCALAPPDATA%\HUD\hud.log` | Log, rotated at 1 MB |
+| `%LOCALAPPDATA%\HUD\app\` | The installed `HUD.exe` folder |
+
+## 3. Screen editor (web page)
+
+| Need | Choice |
+|---|---|
+| Drag and resize on a grid | **GridStack.js** (MIT), copied into `agent/hud/editor/vendor/gridstack/`, no build step |
+| Everything else | Plain HTML, CSS and JavaScript, no framework |
+| Widget previews | Small HTML versions of each widget with sample data |
+| Widget settings forms | Generated from the widget registry |
+
+**Editor layout:**
+
+```
+┌──────────────────────────────────────────────────────────────────────┐
+│ HUD editor        Editing: [Shared screens ▾ | Desktop | Laptop]  Save│
+├───────────────┬───────────────────────────────┬──────────────────────┤
+│ Screens       │   [Portrait | Landscape]      │ Widget settings      │
+│  Home         │   ┌─────────────┐             │  Clock               │
+│  Processes    │   │  phone frame │            │  ☑ 24-hour           │
+│  ▸ machine    │   │  with grid   │            │  ☑ Seconds           │
+│    screens    │   │              │            │  Date format …       │
+│ + Add screen  │   └─────────────┘             │                      │
+│ Widgets       │                               │                      │
+│  Time ▸ Clock │                               │                      │
+│  Media ▸ Music│                               │                      │
+│  …            │                               │                      │
+├───────────────┴───────────────────────────────┴──────────────────────┤
+│ Weather location · Phone options · Paired phones · Export / Import    │
+└──────────────────────────────────────────────────────────────────────┘
+```
+
+## 4. Phone app (Flutter)
+
+| Need | Package |
+|---|---|
+| Swiping screens | built-in `PageView` |
+| Grid layout | built-in `Stack` + `Positioned`, computed from the grid |
+| Responsive widgets | built-in `LayoutBuilder` + `FittedBox` |
+| Portrait and landscape | built-in `OrientationBuilder`, `SystemChrome.setPreferredOrientations` |
+| HTTP and the event stream | `http` |
+| Weather | Open-Meteo forecast API (no key) |
+| Wi-Fi discovery | built-in `dart:io` `RawDatagramSocket` |
+| Stored keys | `flutter_secure_storage` |
+| Settings | `shared_preferences` |
+| Layout document and caches | JSON files in the app's folder (`path_provider`) |
+| Keep the screen on | `wakelock_plus` |
+| Night dim | `screen_brightness` |
+| Line charts | `fl_chart` |
+| State | built-in `ChangeNotifier` |
+
+The only native code: a small Kotlin platform channel in `MainActivity.kt` to take a `WifiManager.MulticastLock`
+([CONNECTION.md §2](CONNECTION.md#2-finding-computers-on-wi-fi)).
+
+## 5. Project layout
+
+```
+hud/
+├── CLAUDE.md                        notes for Claude
+├── PLAN.md                          overview, decisions, risks
+├── README.md                        (phase 8)
+├── docs/                            the detailed plan
+├── shared/
+│   └── widgets.json                 the widget registry
+├── agent/                           Python
+│   ├── requirements.txt
+│   ├── requirements-dev.txt
+│   ├── hud.spec                     PyInstaller recipe
+│   ├── hud/
+│   │   ├── __main__.py              start-up: tray on the main thread, server in a thread
+│   │   ├── server.py                FastAPI app, routes
+│   │   ├── auth.py                  pairing window, codes, keys, lockout, rate limits
+│   │   ├── tls.py                   certificate creation, fingerprint
+│   │   ├── editor_server.py         the 127.0.0.1:47803 listener and its checks
+│   │   ├── topics.py                subscriptions, server-sent events
+│   │   ├── layout/
+│   │   │   ├── model.py             pydantic models of the layout document
+│   │   │   ├── store.py             load, validate, save, backup, revisions
+│   │   │   ├── sync.py              merging sections by revision
+│   │   │   └── defaults.py          Home, Processes, this machine's Resources
+│   │   ├── providers/
+│   │   │   ├── system.py            cpu, memory, disks, network, battery, system
+│   │   │   ├── gpu.py               Windows counters (all GPUs)
+│   │   │   ├── nvidia.py            NVML extras
+│   │   │   ├── temps.py             LibreHardwareMonitor reader
+│   │   │   ├── processes.py         list, group, end, protected names
+│   │   │   ├── media.py             now playing + controls (winrt)
+│   │   │   ├── volume.py            master volume (pycaw)
+│   │   │   └── capabilities.py      drives, sensors, GPU kind, battery (for the editor)
+│   │   ├── discovery.py             UDP beacon and probe answers
+│   │   ├── usb.py                   adb track-devices + adb reverse
+│   │   ├── tray.py                  icon, pairing code, Edit screens…, quit
+│   │   ├── settings.py
+│   │   └── editor/                  index.html, editor.css, editor.js, previews/, vendor/gridstack/
+│   └── tests/
+├── app/                             Flutter
+│   ├── pubspec.yaml
+│   ├── assets/widgets.json          copied from shared/ by the build
+│   ├── lib/
+│   │   ├── main.dart
+│   │   ├── connection/              finder.dart, agent_client.dart, pairings.dart, machines.dart
+│   │   ├── layout/                  layout_model.dart, layout_store.dart, layout_sync.dart,
+│   │   │                            screen_list.dart (shared + machine screens), screen_view.dart, size_class.dart
+│   │   ├── data/                    topics.dart, weather.dart
+│   │   ├── widgets/                 one file per widget type + registry.dart
+│   │   └── ui/                      pair_dialog.dart, settings_page.dart
+│   └── android/app/src/main/kotlin/.../MainActivity.kt   MulticastLock channel only
+└── scripts/
+    ├── setup-dev.ps1                laptop: .venv + pip install
+    ├── build-agent.ps1              HUD.exe + bundled adb → dist/HUD-<version>.zip
+    ├── bench-agent.ps1              5-minute load test against the PERFORMANCE budgets
+    ├── install-agent.ps1            shipped in the zip
+    ├── uninstall-agent.ps1          shipped in the zip
+    └── build-app.ps1                copies widgets.json, flutter build apk → dist/hud-<version>.apk
+```

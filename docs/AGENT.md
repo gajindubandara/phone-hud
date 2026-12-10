@@ -1,0 +1,151 @@
+# The agent
+
+[Back to the plan](../PLAN.md)
+
+The Python program on each computer. Technology and packages: [ARCHITECTURE.md §2](ARCHITECTURE.md#2-agent-python-313).
+
+## 1. API overview
+
+All responses are JSON unless marked. The agent has **two listeners**:
+
+| Listener | Address | Serves |
+|---|---|---|
+| Phone | `https://0.0.0.0:47801` (pinned self-signed certificate) | §1.1 – §1.3; every route except `info` and `pair` needs the phone's key |
+| Editor | `http://127.0.0.1:47803` | §1.4 only; never reachable from the network |
+
+Security rules: [SECURITY.md](SECURITY.md).
+
+### 1.1 Connection and pairing
+
+| Method and path | Who | Returns / does |
+|---|---|---|
+| `GET /api/info` | anyone | `{id, name, version, gpu, sharedRevision, machineRevision}` |
+| `POST /api/pair` | anyone | body `{code, device}` → `{key}` |
+| `POST /api/phone/hello` | phone | body `{width, height, pixelRatio, orientation, appVersion}`; the editor uses the size |
+
+### 1.2 Layout
+
+| Method and path | Who | Returns / does |
+|---|---|---|
+| `GET /api/layout` | phone | The whole layout document |
+| `POST /api/layout/sync` | phone | body: the phone's sections with their revisions → the agent stores the newer ones and answers with the sections it has newer ([CONNECTION.md §6](CONNECTION.md#6-layout-sync)) |
+
+### 1.3 Data and control
+
+| Method and path | Who | Returns / does |
+|---|---|---|
+| `GET /api/stream?topics=…` | phone | Server-sent events for the listed topics, plus `layout` when a section changes |
+| `GET /api/processes?sort=cpu\|mem\|name&group=0\|1` | phone | List of processes |
+| `POST /api/processes/{pid}/end` | phone | body `{name, tree}` → ends it; `409` if the name no longer matches; `403` if access is denied |
+| `GET /api/media/art?id=…` | phone | Album picture (bytes) |
+| `POST /api/media/{play\|pause\|toggle\|next\|previous}` | phone | Media control |
+| `POST /api/media/seek` | phone | body `{position}` (if the app supports it) |
+| `POST /api/volume` | phone | body `{level 0–100}` or `{muted}` |
+
+### 1.4 Editor
+
+| Method and path | Returns / does |
+|---|---|
+| `GET /editor/` | The editor page |
+| `GET /api/editor/layout` | The layout document |
+| `PUT /api/editor/layout/shared` | Save the shared section; `422` with reasons if invalid |
+| `PUT /api/editor/layout/machines/{id}` | Save one machine's section |
+| `GET /api/editor/widgets` | The widget registry |
+| `GET /api/editor/phone` | The last connected phone's size, for the phone frame |
+| `POST /api/editor/screens/{id}/reset` | Restore a pre-built screen (Resources: to that machine's defaults) |
+| `GET /api/editor/weather/search?q=…` | City search (Open-Meteo geocoding) |
+| `GET /api/editor/export`, `POST /api/editor/import` | Layout file download / upload |
+| `GET /api/editor/phones`, `DELETE /api/editor/phones/{id}` | Paired phones, remove one |
+| `GET /api/editor/pairing-code` | The current pairing code, if pairing is open |
+
+## 2. Data sources
+
+### 2.1 Resources
+
+| Data | Source |
+|---|---|
+| CPU % and clock | `psutil.cpu_percent(percpu=True)`, `cpu_freq()` |
+| RAM | `psutil.virtual_memory()` |
+| GPU load (any GPU) | Windows counter `GPU Engine(*)\Utilization Percentage` via `win32pdh`, summed per adapter |
+| GPU memory | Counters `GPU Adapter Memory(*)\Dedicated Usage` / `Shared Usage` |
+| NVIDIA extras | `nvidia-ml-py`: temperature, power, fan, VRAM |
+| Disks | `psutil.disk_usage()`, `disk_io_counters(perdisk=True)` |
+| Network | `psutil.net_io_counters()`, difference per second; local IP from `psutil.net_if_addrs()` |
+| Battery | `psutil.sensors_battery()` |
+| Uptime | `psutil.boot_time()` |
+
+### 2.2 Temperatures
+
+Windows has no safe built-in way to read CPU temperature; it needs a hardware driver. HUD does not install one.
+
+| Temperature | Desktop (NVIDIA) | Laptop (Intel) |
+|---|---|---|
+| GPU | ✅ always, through NVML | Only with LibreHardwareMonitor |
+| CPU, cores, motherboard, drives | Only with LibreHardwareMonitor | Only with LibreHardwareMonitor |
+
+**LibreHardwareMonitor** (free, open source) has its own driver and a small web server:
+
+1. Install it and set it to start with Windows (run as administrator, for the sensors).
+2. *Options › Remote Web Server*: on, port 8085.
+3. HUD reads `http://127.0.0.1:8085/data.json` every 2 s and lists its sensors in the machine's `capabilities`.
+
+Without it, the Temperatures widget shows what it has and the editor explains how to get the rest.
+
+### 2.3 Music
+
+Windows' media session API (`GlobalSystemMediaTransportControlsSessionManager`, through the `winrt` packages), the
+one behind the volume pop-up's media controls: works with Spotify, browsers, VLC and other apps that appear there.
+Volume through `pycaw` (default output device). The phone moves the progress bar itself between updates.
+
+### 2.4 Processes
+
+- CPU % per process: `psutil`'s `cpu_percent()` needs two readings, so the agent keeps `Process` objects between
+  refreshes and divides by the number of cores (100 % = the whole CPU, like Task Manager).
+- Protected names are never ended: `System`, `Idle`, `Registry`, `csrss`, `wininit`, `winlogon`, `services`, `lsass`,
+  `smss`, `svchost`, `dwm`, `fontdrvhost`, and `HUD` itself. `explorer` gets an extra warning instead.
+- The phone sends both pid and name; the agent refuses if they no longer match (pids get reused).
+- Ending: `terminate()`, wait up to 3 s, then `kill()`. A tree ends the children first.
+- The agent runs as a normal user: programs running as administrator can't be ended, and the phone says so.
+- The confirmation on the phone names the process **and the machine**.
+
+### 2.5 Weather
+
+- The location is set in the editor (city search via Open-Meteo geocoding, or latitude/longitude) and stored in the
+  shared section, so both machines and the phone have it.
+- The **phone** fetches the forecast from Open-Meteo directly every 15 minutes (no key), so weather works with no
+  computer on; the last result is cached. Only the coordinates are sent to Open-Meteo.
+
+### 2.6 Capabilities
+
+`providers/capabilities.py` writes this machine's `capabilities` into its own section at start and when they change
+(drive added, LibreHardwareMonitor started): GPU kind, battery present, drive letters, sensor ids and names. The
+editor uses them for pickers, also when editing this machine from the other computer.
+
+## 3. Topics
+
+The phone subscribes only to the topics the **screen on display** needs (each widget lists its topics in the
+registry). Nothing else is collected.
+
+| Topic | Rate | Content |
+|---|---|---|
+| `cpu` | 1 s | total %, per core %, clock |
+| `memory` | 2 s | used, total |
+| `gpu` | 1 s | load %, memory; NVIDIA: temperature, power, fan |
+| `temps` | 2 s | sensors from LibreHardwareMonitor |
+| `disks` | 2 s | per drive: used, total, read and write speed |
+| `network` | 1 s | down and up speed, local IP |
+| `battery` | 30 s | %, charging, time left |
+| `processes` | 2 s | the list (only with a Process list on screen) |
+| `media` | on change; position every 1 s while playing | title, artist, album, app, playing, position, duration, artId |
+| `volume` | on change | level, muted |
+| `system` | 60 s | computer name, Windows version, uptime |
+
+## 4. Editor security
+
+The editor has its own listener on `127.0.0.1:47803`, so the network listener has no editor routes at all. It checks
+the `Host` and `Origin` headers and needs a per-run token on every change. Details: [SECURITY.md §5](SECURITY.md#5-the-editor).
+
+## 5. Performance
+
+Budgets and techniques (samplers start only when subscribed, one sampler per topic, event-driven media, lazy imports):
+[PERFORMANCE.md](PERFORMANCE.md).

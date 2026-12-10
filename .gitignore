@@ -1,0 +1,47 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+*.egg-info/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Packaging output
+build/
+dist/
+
+# Agent runtime files
+*.log
+layout.json.bak
+
+# Secrets / keys (never commit)
+*.pem
+*.key
+.env
+
+# Flutter / Dart
+.dart_tool/
+.flutter-plugins
+.flutter-plugins-dependencies
+.packages
+.pub-cache/
+.pub/
+**/build/
+*.iml
+.idea/
+android/.gradle/
+**/android/local.properties
+**/android/key.properties
+*.jks
+*.keystore
+
+# Editors / OS
+.vscode/
+Thumbs.db
+Desktop.ini
+.DS_Store
+
+# Claude local settings
+.claude/settings.local.json

@@ -1,0 +1,122 @@
+# Connection
+
+[Back to the plan](../PLAN.md)
+
+## 1. Ports
+
+| Port | Protocol | Use |
+|---|---|---|
+| 47801 | TCP (HTTPS, pinned certificate) | Phone API (Wi-Fi and USB) |
+| 47802 | UDP | Discovery on the home network |
+| 47803 | TCP (HTTP), `127.0.0.1` only | The screen editor; never reachable from the network |
+
+Security details for everything below: [SECURITY.md](SECURITY.md).
+
+## 2. Finding computers on Wi-Fi
+
+1. Each agent sends a small UDP broadcast every 3 seconds on port 47802:
+   `{"app":"hud","id":"<agent id>","name":"Desktop","port":47801,"v":1}`
+2. The phone also sends a probe broadcast when the app opens; every agent answers at once.
+3. The phone remembers each machine's last address and tries it directly if broadcasts are blocked (some routers and
+   EMUI do this). A manual IP field in the phone's settings is the last resort.
+4. Android delivers broadcasts reliably only to an app holding a `WifiManager.MulticastLock`: `MainActivity.kt` has
+   a tiny platform channel (`acquire` / `release`), used only while the app is on screen.
+
+The `id` is a random value the agent creates once and saves, so the phone recognises a machine when its IP changes.
+
+## 3. USB
+
+1. The agent watches for a phone with `adb track-devices` (bundled `adb`, or the one on `PATH`).
+2. When an authorised phone appears, the agent runs `adb reverse tcp:47801 tcp:47801`.
+3. On the phone, `https://127.0.0.1:47801` now reaches that machine through the cable.
+4. The phone checks `127.0.0.1:47801/api/info` every few seconds; the `id` in the answer says which machine it is.
+
+## 4. Choosing the machine
+
+The phone keeps **one selected machine**. All computer widgets show that machine's data, and its own screens are the
+ones shown ([SCREENS-AND-WIDGETS.md §4](SCREENS-AND-WIDGETS.md#4-shared-screens-and-per-machine-screens)).
+
+**The machine switcher** (a widget, on Home under the clock by default) appears **only when two or more paired
+machines are on**:
+
+```
+Both on:          [● Desktop · USB]   [● Laptop · Wi-Fi]      ← tap to switch; selected one highlighted
+Only one on:      ● Desktop · Wi-Fi                           ← just a small status line, nothing to tap
+None on:          ○ No computer                               ← small status line
+```
+
+- When only one machine is on, the phone selects it by itself, so there is nothing to choose; the widget shrinks to a
+  one-line status (or shows nothing, if its *When only one is on* setting is *Hide*).
+- Machines that are off are not shown as buttons.
+- The phone checks the machines it isn't using with a light `GET /api/info` every 5 seconds, only to keep the dots
+  right; data comes only from the selected one.
+
+**Rules:**
+
+```
+App start            → select the last selected machine if it answers,
+                       else the only one that answers,
+                       else none ("No computer": cached layout, computer widgets show "—")
+Tap in the switcher  → select that machine (saved as "last selected")
+USB cable plugged in → select the machine at the other end of the cable (once; you can still switch away)
+Selected machine stops answering for 10 s
+                     → select the other machine if it answers, else "No computer";
+                       when the last selected machine comes back, switch back to it
+```
+
+- Selecting another machine closes the old stream and opens one to the new machine; the screens after the
+  `machineSlot` change to the new machine's.
+- A machine that is on but not paired shows in the switcher as "New: tap to pair".
+
+## 5. Pairing and security
+
+The agent can end processes, so nothing works until a phone is paired. Full rules: [SECURITY.md](SECURITY.md).
+
+1. On the computer, choose *Pair a phone* (tray or editor). Pairing stays open for 2 minutes.
+2. The phone finds the machine; the user taps **Pair**.
+3. Both screens show the computer's **certificate check code** (`A1B2 C3D4`); you check they match.
+4. The computer shows a **6-digit code**; you type it on the phone.
+5. The phone receives a personal **key** and remembers the computer's **certificate**. From then on every request is
+   encrypted (HTTPS) and carries the key; a phone without a valid key gets `401`.
+
+- The editor and tray list paired phones and can remove one; its key stops working at once.
+- Firewall rules: **Private** networks only, TCP 47801 and UDP 47802.
+
+## 6. Layout sync
+
+Both agents and the phone each hold a copy of the layout document. It is split into **sections**: `shared` and one
+per machine (`machines.<id>`). Each section has `revision`, `updatedAt` and `updatedBy`.
+
+**Editing:** saving in the editor bumps only the changed section's revision (to one more than the highest it has
+seen) and stamps the time and the machine id.
+
+**Merging** (the same code on the agent, `layout/sync.py`, and the phone, `layout_sync.dart`):
+
+```
+for each section:
+    keep the one with the higher revision
+    same revision but different content → keep the later updatedAt
+    still equal                          → keep the one whose updatedBy sorts first
+```
+
+**When copies meet:**
+
+1. The phone connects to a machine → `POST /api/layout/sync` with all its sections → the agent keeps the newer ones,
+   answers with those it has newer → the phone keeps those. Both now match.
+2. Someone saves in the editor while the phone is connected → `layout` event → the phone fetches and merges at once
+   (live preview).
+3. The phone later selects the other machine → step 1 again, so it carries the change across.
+
+**Consequences:**
+
+- Editing the laptop's screens on the desktop while the laptop is off is fine: the phone takes the change to the
+  laptop next time it connects there.
+- The phone always has the newest sections it has seen, so it can draw screens with no computer on.
+- If the same section is edited on both machines before the phone carries either change, the later edit wins; the
+  editor that lost shows "Replaced by a newer version from Laptop" on its next sync. Rare for one person; acceptable
+  for version 1. Each agent keeps `layout.json.bak`.
+- `capabilities` inside a machine's section are written only by that machine. When another computer saves that
+  section, the machine's own copy of `capabilities` is kept during the merge.
+
+Backlog: agents syncing directly with each other on the LAN (they already hear each other's discovery beacons), so
+the phone isn't the only carrier.

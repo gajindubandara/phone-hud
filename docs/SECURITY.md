@@ -1,0 +1,132 @@
+# Security
+
+[Back to the plan](../PLAN.md)
+
+HUD can show what runs on a computer and **end processes**, so it is built as if someone else were on the same
+Wi-Fi. This document is the source of truth; [CONNECTION.md](CONNECTION.md) and [AGENT.md](AGENT.md) follow it.
+
+## 1. What we protect against
+
+| Who | What they could try | Protection |
+|---|---|---|
+| Another device on the home Wi-Fi (a guest, a hacked smart TV) | Read data, end processes, change screens | Pairing + per-phone key on every request; HTTPS with a pinned certificate; firewall rule for Private networks only (§3, §4) |
+| Someone listening on the Wi-Fi | Read the key or the data | HTTPS (TLS) from version 1 (§4) |
+| A fake "HUD" computer on the network | Trick the phone into sending its key | The phone pins each computer's certificate at pairing and refuses any other (§4) |
+| A website open in the computer's browser | Use the editor or the API through the browser | Editor only from the computer itself, `Host` and `Origin` checks, editor token; no CORS headers (§5) |
+| Another app on the phone | Use the USB tunnel (`127.0.0.1:47801` is reachable by every app on the phone) | Same key and pinned TLS as on Wi-Fi; the key lives in Android's Keystore (§3) |
+| A lost or stolen phone | Keep using HUD | Remove the phone in the editor or tray: its key stops working at once |
+| A guessed pairing code | Pair a strange device | Pairing only while you open it, 2 minutes, one use, 5 tries then a lock-out (§2) |
+| A bad or huge request | Crash or slow the agent | Size limits, strict validation, rate limits (§6) |
+| A mistake on the phone | End an important process | Protected names, pid + name check, confirmation (§7) |
+| A poisoned download | A tampered library inside `HUD.exe` | Pinned versions with hashes, `pip-audit` before each release (§8) |
+
+**Not protected against:** malware already running on the computer as you (it can do what you can do anyway), and
+someone with your unlocked computer.
+
+## 2. Pairing
+
+1. Pairing is **closed by default**. It opens only when you choose *Pair a phone* in the tray or the editor, and
+   closes after 2 minutes or after one phone pairs.
+2. The agent shows a **6-digit code** (from `secrets`, not `random`).
+3. The phone connects over HTTPS and shows the computer's **certificate check code** (the first 8 characters of its
+   fingerprint, e.g. `A1B2 C3D4`); the tray / editor shows the same. You compare them, then type the 6-digit code.
+4. `POST /api/pair {code, device}` → the agent answers with a 256-bit key (`secrets.token_urlsafe(32)`) and saves
+   only its SHA-256 hash, the device name and the pairing date.
+5. The phone stores the key and the certificate fingerprint in `flutter_secure_storage` (Android Keystore).
+
+Limits: 5 wrong codes → pairing locked for 1 minute and the code is replaced; at most 4 paired phones.
+
+## 3. Keys and requests
+
+- Every request except `GET /api/info` and `POST /api/pair` needs `Authorization: Bearer <key>`.
+- The agent hashes the presented key and compares with `hmac.compare_digest` (no timing leaks).
+- 20 failed key checks from one address in a minute → that address is ignored for 5 minutes.
+- Keys never appear in logs, error messages, the editor or the layout file.
+- Removing a phone (editor or tray) deletes its hash; its open stream is closed at once.
+- `GET /api/info` reveals only the machine id, name, version and layout revisions.
+
+## 4. Encryption (HTTPS with a pinned certificate)
+
+- On first start the agent creates its own private key and a **self-signed certificate** (`cryptography` package;
+  ECDSA P-256, valid 10 years) in `%APPDATA%\HUD\tls\`. The private key file gets an ACL for the current user only.
+- `uvicorn` serves HTTPS on port 47801 (Wi-Fi and USB alike).
+- The phone trusts **only** the certificate whose SHA-256 fingerprint it stored at pairing (Dart `HttpClient` with a
+  `badCertificateCallback` that compares the fingerprint, nothing else). A different certificate → "This computer's
+  identity changed: pair again".
+- The editor is plain HTTP on `127.0.0.1` only (the browser would warn about a self-signed certificate; traffic
+  never leaves the computer). Implemented as a second listener: `127.0.0.1:47803` for the editor, so the network
+  listener has no editor routes at all.
+- The phone's Android network security config **forbids cleartext** traffic; Open-Meteo is HTTPS.
+- New certificate (e.g. after deleting `tls\`): every phone must pair again. Shown clearly in the tray.
+
+## 5. The editor
+
+- Separate listener on `127.0.0.1:47803`, never on the network.
+- Answers only when the `Host` header is `127.0.0.1:47803` or `localhost:47803` (blocks DNS-rebinding).
+- Changes (`PUT`, `POST`, `DELETE`) need `Origin: http://127.0.0.1:47803` (or `localhost`) **and** an
+  `X-HUD-Editor` token the agent writes into the page when serving it. Another website can't read the token, so it
+  can't make changes even from the same browser.
+- No CORS headers are ever sent.
+- Phone keys are never accepted on the editor listener, and the editor token is never accepted on the phone
+  listener.
+
+## 6. Input handling
+
+- Every JSON body is parsed by `pydantic` models with `extra="forbid"` (unknown fields rejected).
+- Size limits: request bodies 64 KB; layout save/sync 1 MB; imported layout files 1 MB; images (backlog) 2 MB.
+- The layout is validated before saving (types, grid, sizes, ids); text fields are length-limited and shown as text
+  only (never as HTML) in the editor and the phone.
+- At most 8 open streams per agent; extra connections are refused.
+- No endpoint runs commands or opens files from a path the phone sends. (Shortcut buttons, in the backlog, will need
+  an allow-list set in the editor, never commands typed on the phone.)
+
+## 7. Ending processes
+
+- Protected names are never ended (AGENT §2.4); `explorer` needs a second confirmation.
+- The phone sends pid **and** name; mismatch → `409`.
+- The confirmation on the phone names the process and the machine.
+- The agent runs as a normal user: it cannot end administrator or system processes, by design. It never asks for
+  admin rights at run time.
+- Every end request is written to `hud.log`: time, phone name, pid, name, result.
+
+## 8. Supply chain and updates
+
+- `requirements.txt` pins exact versions **with hashes**; installs use `pip install --require-hashes`.
+- `pip-audit` runs before each release; a known vulnerability blocks the release.
+- Flutter packages: versions pinned in `pubspec.lock` (committed); `flutter pub outdated` checked before releases.
+- GridStack.js is copied in at a fixed version; its SHA-256 is noted in `vendor/gridstack/VERSION`.
+- No automatic updates: you install a new zip yourself. The build prints the zip's SHA-256.
+- The APK is signed with your own key, kept outside the project folder and backed up.
+
+## 9. Network exposure
+
+- Network listener: TCP 47801 (HTTPS) and UDP 47802 (discovery), with firewall rules for **Private** networks only.
+- Editor listener: `127.0.0.1:47803` only.
+- Setting **Wi-Fi access: off** makes the agent listen on `127.0.0.1` only (USB-only use) and stop the beacon.
+- The discovery beacon contains only `app`, `id`, `name`, `port`, `v`.
+
+## 10. Phone app
+
+- Permissions: `INTERNET`, `ACCESS_NETWORK_STATE`, `CHANGE_WIFI_MULTICAST_STATE`. Nothing else.
+- Keys and fingerprints in `flutter_secure_storage`; layout and weather caches in the app's private folder.
+- `android:allowBackup="false"`, so keys don't go to cloud backups.
+- Release builds are obfuscated (`--obfuscate`).
+
+## 11. Security checks
+
+Automated (`pytest`, run in every phase from 6):
+
+- requests without a key, with a wrong key, with a removed phone's key → `401`
+- pairing closed → `403`; wrong code ×5 → lock-out; code reuse → refused
+- editor listener: foreign `Host`, foreign `Origin`, missing token → refused
+- oversized bodies, unknown fields, invalid layouts → refused
+- protected process names and pid/name mismatch → refused
+
+Manual, before version 1:
+
+- [ ] From another device on the Wi-Fi: `https://<pc>:47801/api/processes` without a key → `401`
+- [ ] From another device: `http://<pc>:47803/` → no answer
+- [ ] On a Public network: the phone cannot reach the agent
+- [ ] Replace the agent's certificate → the phone refuses and asks to pair again
+- [ ] Remove the phone in the editor → the phone shows "not paired" within seconds
+- [ ] `hud.log` contains no keys or codes

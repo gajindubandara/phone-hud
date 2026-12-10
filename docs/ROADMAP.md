@@ -1,0 +1,140 @@
+# Roadmap
+
+[Back to the plan](../PLAN.md)
+
+Each phase ends with something that works and can be tested. Tick boxes as work is done.
+
+## Phase 0: Tools and a phone test
+
+- [x] Python 3.13, Git, `adb` installed on the laptop; Smart App Control off
+- [x] Install **Android Studio** (Android SDK 36 installed; 35 or newer is fine)
+- [x] Install the **Flutter SDK** (3.50.2 stable at `C:\src\flutter`, on the user `PATH`); `flutter doctor` Android toolchain ✓
+- [x] Use one `adb` only: the Android SDK's copy, on the user `PATH` (winget copy removed)
+- [x] `git init` in `d:\Projects\Personal\hud`, `.gitignore` (Python, Flutter, `dist/`, `.venv/`)
+- [x] **Phone compatibility checks** (USB debugging on, phone plugged in), results written below:
+  - [x] Android version and API level: `adb shell getprop ro.build.version.release` and
+        `adb shell getprop ro.build.version.sdk` (expected: 8.0 / 26)
+  - [x] 32-bit or 64-bit Android: `adb shell getprop ro.product.cpu.abilist` (`armeabi-v7a` only = 32-bit;
+        includes `arm64-v8a` = 64-bit). Decides which APK to build and install (PERFORMANCE §3)
+  - [x] RAM: `adb shell cat /proc/meminfo` (first line, `MemTotal`)
+  - [x] Flutter's current minimum Android version is at or below API 26 (`minSdk` in a fresh `flutter create`
+        project's `android/app/build.gradle(.kts)`, or the Flutter release notes)
+- [x] Run Flutter's sample app on the Huawei in **profile mode** (`flutter run --profile`); check it is smooth
+      **in both orientations** and note the frame rate and RAM in DevTools
+
+**Done when:** `flutter doctor` is clean for Android, the sample runs smoothly on the Huawei, and the results below
+are filled in. If a check fails (API too low for Flutter, or the sample is too slow), stop and revisit the plan
+before phase 1.
+
+**Phone check results** (2026-12-10). Building also needed **NDK 28.2.13676358**, installed with
+`android sdk install "ndk/28.2.13676358"` (`sdkmanager` now forwards to the new `android` CLI):
+
+| Check | Result |
+|---|---|
+| Android version / API | 8.0.0 / API 26 (model ATU-L31) ✓ |
+| ABI list (32/64-bit) | `arm64-v8a, armeabi-v7a, armeabi`: **64-bit**; build `--target-platform android-arm64` only |
+| RAM (MemTotal) | 1 875 848 kB ≈ **1.8 GB** (the 2 GB model); only ~20 MB free at rest, so keep the app's RAM low |
+| Flutter minimum API | 24 (`flutter.minSdkVersion` in Flutter 3.50.2) ≤ 26 ✓ |
+| Sample app: fps / RAM (profile mode) | **59.8 fps** portrait and landscape; **83–85 MB** PSS (budget ≤ 120) ✓. Stress test: clock + 60-point chart + 8 cards, whole screen rebuilt **every frame** (far more than HUD's ≤ 1 update/s). Build 6–7 ms; raster p50 7.7 ms portrait, **16.6 ms landscape** (at the 60 fps limit, so keep landscape screens light) |
+| Release APK size (arm64, `--obfuscate --split-debug-info`) | **13.8 MB** ✓ (`libflutter.so` alone is 10.8 MB, so the old 12 MB target was out of reach; target raised to 16 MB, PERFORMANCE §1.2) |
+
+## Phase 1: Agent core
+
+- [ ] FastAPI app on port 47801 (only `127.0.0.1` and plain HTTP for now), tray icon with Quit, `hud.log`
+- [ ] Samplers start on subscribe and stop 10 s after the last unsubscribe; lazy imports (PERFORMANCE §2)
+- [ ] Self-report of HUD's own CPU, RAM and sampler times (for the Diagnostics panel later)
+- [ ] Providers: `system`, `processes` (with end), `gpu`, `nvidia`
+- [ ] Topics and `GET /api/stream`
+
+**Done when:** a browser on the laptop shows live CPU, RAM, GPU and network data from the stream, and ending Notepad
+through the API works. Idle 10 min: ≤ 0.1 % CPU, ≤ 60 MB RAM.
+
+## Phase 2: Music, volume, temperatures, capabilities
+
+- [ ] `media.py`, `volume.py`, `temps.py`, `capabilities.py`
+
+**Done when:** a song in Spotify or YouTube shows in the `media` topic, `next` skips it, and with LibreHardwareMonitor
+running the CPU temperature appears. `bench-agent.ps1` with all topics: within the PERFORMANCE §1.1 budgets.
+
+## Phase 3: Layout document
+
+- [ ] `shared/widgets.json` with the 12 version-1 widgets
+- [ ] `layout/model.py`, `store.py` (validation, backup, revisions), `defaults.py` (Home, Processes, this machine's
+      Resources), `sync.py` with tests for the merge rules
+- [ ] `GET /api/layout`, `POST /api/layout/sync`, `layout` event
+
+**Done when:** a fresh start creates `layout.json` with the shared screens and this machine's section; an invalid
+hand-edited file is refused with a clear message; the merge tests pass.
+
+## Phase 4: Phone app draws screens (laptop only, by IP)
+
+- [ ] Grid renderer, portrait and landscape, size classes, swipe between screens, shared + machine screens
+- [ ] Widgets: Clock, Machine switcher (one machine for now), Weather, Music, Process list, CPU, Memory, GPU,
+      Temperatures, Disks, Network, Battery
+- [ ] Temporary IP field; agent listens on the network; firewall rules
+- [ ] Full screen, keep awake, rotation setting, layout and weather caches
+
+**Done when:** the Huawei shows Home, Processes and Resources with live data in both orientations; rotating switches
+layouts; ending a process works; the clock and weather still show with the laptop off. Profile build on the
+Huawei: smooth swiping (≈ 60 fps), app RAM ≤ 120 MB, APK ≤ 16 MB.
+
+## Phase 5: Screen editor
+
+- [ ] Phone frame from the phone's real size; Portrait / Landscape switch
+- [ ] *Editing* selector: Shared / each machine
+- [ ] Widget palette by category; drag in, move, resize (GridStack), min/max, delete
+- [ ] Settings panel from the registry, including drive and sensor pickers from capabilities
+- [ ] Screens: add, rename, duplicate, reorder, delete, background, move between shared and machine; hide / reset
+      for the pre-built ones
+- [ ] Weather location search; phone options (rotation, night dim, home timeout)
+- [ ] Save with validation messages; undo of the last change; export / import
+- [ ] Editor on its own listener `127.0.0.1:47803` with the checks from SECURITY §5; tray item *Edit screens…*
+- [ ] Diagnostics panel (HUD's own CPU, RAM, topics, sampler times)
+
+**Done when:** a screen built in the editor appears on the phone within a second of saving, in both orientations,
+and editor requests from another device or with a foreign `Host` are refused.
+
+## Phase 6: Pairing, discovery and HTTPS
+
+- [ ] `tls.py`: self-signed certificate on first start; HTTPS on 47801; the phone pins the fingerprint (SECURITY §4)
+- [ ] `auth.py`: pairing window opened from the tray/editor, codes, certificate check code, keys, lock-outs, rate
+      limits (SECURITY §2–3)
+- [ ] Input limits and strict validation on every endpoint (SECURITY §6); end-process log lines (SECURITY §7)
+- [ ] Automated security tests (SECURITY §11)
+- [ ] `discovery.py`; `finder.dart` + the MulticastLock channel
+- [ ] Pairing dialog on the phone; the temporary IP field moves to an "advanced" setting
+
+**Done when:** a freshly installed app finds the laptop, pairs with a code over HTTPS, requests without the key get
+`401`, a replaced certificate is refused by the phone, and all security tests pass.
+
+## Phase 7: Packaging, second machine, USB, sync
+
+- [ ] `hud.spec`, `build-agent.ps1`, `install-agent.ps1`; test `HUD.exe` on the laptop first
+- [ ] Check Smart App Control on the desktop (off or Evaluation); install the zip there and pair
+- [ ] Machine switcher with both machines; selection rules (CONNECTION §4)
+- [ ] Layout sync through the phone (CONNECTION §6)
+- [ ] `usb.py` with the bundled `adb`; plugging in selects that machine
+
+**Done when:**
+- only the laptop on → the phone selects it by itself
+- both on → the switcher on Home changes machine, and the Resources screen changes to that machine's
+- the selected one shut down → the phone moves to the other within about 10 s, and back when it returns
+- the desktop's Resources screen edited on the laptop's editor → shows on the phone once it selects the desktop
+- plugged into the desktop by USB → the switcher shows `Desktop · USB` selected
+
+## Phase 8: Version 1 polish
+
+- [ ] Night dim; home timeout; single instance of `HUD.exe`
+- [ ] Version shown in the tray, the editor and the phone; warning when the agent is older than the app
+- [ ] README with set-up steps
+- [ ] Pinned versions with hashes; `pip-audit` clean; `pubspec.lock` committed
+- [ ] Manual security checklist (SECURITY §11)
+- [ ] Final budget check on both computers and the phone (PERFORMANCE §4); results written here
+
+## Backlog
+
+- Widgets from SCREENS-AND-WIDGETS §7.2, one at a time
+- Agents syncing the layout directly on the LAN
+- Process icons
+- Themes (accent colour, font) per screen
+- Battery care reminder for the phone (unplug at 80 %, plug in at 50 %)

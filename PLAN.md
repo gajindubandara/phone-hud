@@ -1,0 +1,124 @@
+# HUD: project plan
+
+HUD (heads-up display) turns an old Android phone into a desk panel for two Windows computers. You design its
+screens on the computer: add widgets, drag them, resize them. The phone shows them in portrait or landscape, with
+live data from the machine you pick on its home screen. It connects over Wi-Fi or USB, by itself.
+
+- **Phone app:** Flutter (Dart)
+- **Desktop agent and screen editor:** Python 3.13 (the editor is a web page the agent serves on the computer)
+
+Status: plan done; phase 0 tools installed (Android Studio, Flutter 3.50.2, one `adb`); no code yet. Last updated
+2026-12-10. Current progress: [docs/ROADMAP.md](docs/ROADMAP.md).
+
+## Documents
+
+| Document | Contents |
+|---|---|
+| [CLAUDE.md](CLAUDE.md) | Working notes: status, environment, reference project, how to work |
+| [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | Parts, technology, packages, project folder layout |
+| [docs/SCREENS-AND-WIDGETS.md](docs/SCREENS-AND-WIDGETS.md) | Screens, grid, orientations, shared and per-machine screens, machine switcher, layout file, widgets, registry |
+| [docs/AGENT.md](docs/AGENT.md) | Agent API, topics, editor security, data sources |
+| [docs/CONNECTION.md](docs/CONNECTION.md) | Discovery, USB, choosing the machine, pairing, layout sync |
+| [docs/PERFORMANCE.md](docs/PERFORMANCE.md) | CPU, RAM, size and frame-rate budgets; how they are met and measured |
+| [docs/SECURITY.md](docs/SECURITY.md) | Threats, pairing, keys, HTTPS, editor protection, checks |
+| [docs/ROADMAP.md](docs/ROADMAP.md) | Build phases and backlog |
+| [docs/SETUP.md](docs/SETUP.md) | Requirements, packaging, installing, phone set-up |
+| [docs/PHONEBOX-REFERENCE.md](docs/PHONEBOX-REFERENCE.md) | Where the reference project solved the same problems |
+
+**Reference directory:** `d:\Projects\Personal\phonebox` (PhoneBox, MIT licence): read for ideas, never modified.
+
+---
+
+## 1. Goals
+
+| # | Goal |
+|---|---|
+| G1 | **Several screens**, swiped on the phone, each built from **widgets** |
+| G2 | A **screen editor on the computer**: add, remove, move and **resize** widgets; add, rename, reorder and delete screens; change each widget's settings |
+| G3 | **Responsive widgets**: each one adapts its content to the size it is given |
+| G4 | The phone works in **portrait and landscape**; each screen has a layout for both |
+| G5 | **Shared screens** (the same on both machines, e.g. Home, Processes) and **per-machine screens** (e.g. a Resources screen for the desktop and a different one for the laptop) |
+| G6 | A **machine switcher on the Home screen**, next to the clock, **shown only when both computers are on**, to pick which one the phone shows; with one on, the phone uses it by itself |
+| G7 | Pre-built **Processes** and **Resources** screens, ready on first start, editable and resettable |
+| G8 | Connects by itself to the selected computer, or to whichever is on; over **Wi-Fi** or **USB** |
+| G9 | **Secure**: only a paired phone sees data or ends processes; traffic encrypted; the editor unreachable from the network |
+| G11 | **Light**: tiny CPU and RAM use on the computers, small downloads, smooth on the old phone ([budgets](docs/PERFORMANCE.md)) |
+| G10 | **Easy to extend**: a new widget is a registry entry, one Flutter file, one editor preview and, if needed, one Python provider |
+
+### Out of scope for version 1
+
+- macOS or Linux agents; iPhone
+- Access from outside the home network
+- Plugins written by other people; a themes marketplace
+- Editing screens on the phone itself (the phone shows them; editing is on the computer)
+
+## 2. The hardware
+
+| Device | Details | What it means |
+|---|---|---|
+| Phone | Huawei Y6 Prime 2018, Android 8.0 (EMUI 8), Snapdragon 425, 2 GB RAM (1.8 GB usable), 64-bit Android, 5.7" IPS LCD 720 × 1440 (18:9) | `minSdk 26`. Low-end: keep animations and charts light, test early. LCD: no burn-in protection needed. EMUI closes background apps: allow HUD in battery settings. |
+| Desktop PC | Windows, NVIDIA GPU | GPU temperature, power, fan and VRAM through NVML |
+| Laptop | Windows, Intel GPU | GPU load and memory from Windows' counters; temperatures only through LibreHardwareMonitor |
+
+## 3. The idea in one picture
+
+```
+                 Phone (Flutter)
+   ┌─────────────────────────────────────────────┐
+   │ Home:  12:45:07   Wed 10 December            │
+   │        [● Desktop]  [● Laptop]   ← switcher, only when both are on
+   │        ☀ 28°  ▶ Song – Artist               │
+   │ swipe → Processes (shared)                   │
+   │ swipe → Resources (this machine's own layout)│
+   └───────────────┬───────────────┬──────────────┘
+          Wi-Fi/USB│               │Wi-Fi/USB
+   ┌───────────────▼───┐   ┌───────▼───────────┐
+   │ HUD agent: Desktop │   │ HUD agent: Laptop │
+   │ data + editor      │   │ data + editor     │
+   └────────────────────┘   └───────────────────┘
+```
+
+Details: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+
+## 4. Decisions made
+
+| Decision | Choice | Detail |
+|---|---|---|
+| Name | HUD | — |
+| Computers | Desktop PC (Windows, NVIDIA) and laptop (Windows, Intel) | — |
+| Desktop agent | Python 3.13, FastAPI + psutil, tray icon | ARCHITECTURE |
+| Agent delivery | `HUD.exe` (PyInstaller `--onedir`, Nuitka as fallback) in a zip with an install script; no Python needed on the target; `adb` bundled | SETUP |
+| Phone app | Flutter, Android 8+ (`minSdk 26`), portrait and landscape | ARCHITECTURE |
+| Screen editor | Web page served by the agent, only reachable from the computer itself; GridStack.js | AGENT |
+| Grid | 4 × 8 cells portrait, 8 × 4 landscape; separate placement per orientation | SCREENS-AND-WIDGETS |
+| Screens | **Shared** screens + **per-machine** screens in one layout document; the phone shows the shared ones plus the selected machine's own | SCREENS-AND-WIDGETS |
+| Machine choice | One machine on → used automatically. Both on → **machine switcher on Home** (under the clock) appears; plugging in USB selects that machine | CONNECTION |
+| Layout storage and sync | One `layout.json` held by both agents and the phone; each section has a revision; the phone carries newer sections between the machines | CONNECTION |
+| Pre-built screens | Home (shared), Processes (shared), Resources (per machine); the last two can be hidden and reset, not deleted | SCREENS-AND-WIDGETS |
+| Widgets | Shared registry `widgets.json`; size classes XS–XL; 12 widgets in version 1 | SCREENS-AND-WIDGETS |
+| Weather | Location set in the editor; the phone fetches Open-Meteo directly | AGENT |
+| Temperatures | GPU via NVML on the desktop; everything else through LibreHardwareMonitor, optional | AGENT |
+| Connection | Wi-Fi (UDP discovery) and USB (`adb reverse`) | CONNECTION |
+| Security | 6-digit pairing code, then a per-phone key; HTTPS with a pinned self-signed certificate; pairing only when opened; editor on a separate `127.0.0.1` port | SECURITY |
+| Performance | Hard budgets: agent ≤ 0.1 % CPU / 60 MB idle, ≤ 0.5 % / 80 MB in use; zip ≤ 45 MB; APK ≤ 16 MB (CPU and RAM matter most); 60 fps on the Huawei; checked every phase | PERFORMANCE |
+| Project folder | `d:\Projects\Personal\hud`; reference: `d:\Projects\Personal\phonebox` | CLAUDE.md |
+
+## 5. Risks and how to handle them
+
+| Risk | Handling |
+|---|---|
+| Flutter too slow on the Huawei | Tested in phase 0; at most one chart per widget, 60 points; widgets off screen are not built |
+| Many widgets on one screen overload the old phone | Data only for the screen on display; the editor warns above ~12 widgets on a screen |
+| Editor preview differs from the phone | The phone frame uses the phone's real size; previews are approximate; the phone updates live on save |
+| Layout sync loses an edit | Per-section revisions; edits to the same section on both machines before the phone carries them: the later one wins and the editor shows "replaced by a newer version from Laptop"; `layout.json.bak` kept |
+| A web page attacks the editor through the browser | Loopback + `Host` check + editor token (AGENT §4) |
+| Router or EMUI blocks UDP broadcasts | Last known address; manual IP entry in the phone's settings as a last resort |
+| Windows Firewall blocks the agent | `install-agent.ps1` adds the rules once (one admin prompt) |
+| Smart App Control blocks `HUD.exe` (not code-signed) | Off on the laptop; check the desktop before installing (must be off or Evaluation) |
+| Antivirus flags `HUD.exe` | `--onedir`; rebuild; switch to Nuitka |
+| PyInstaller misses a module | Listed in `hud.spec`; start-up errors go to `hud.log` |
+| No CPU temperature without LibreHardwareMonitor | Explained in the editor; GPU temperature still works on the desktop |
+| Ending the wrong process | Protected names, pid + name check, confirmation naming the process and the machine |
+| `winrt` media packages change | Versions pinned; the Music widget shows "unavailable" instead of crashing |
+| Huawei kills the app | App launch settings (SETUP) |
+| Agent uses too much CPU or memory | Only subscribed topics are collected; target under 1 % CPU and under 100 MB RAM |
