@@ -116,7 +116,9 @@ for each section:
   editor that lost shows "Replaced by a newer version from Laptop" on its next sync. Rare for one person; acceptable
   for version 1. Each agent keeps `layout.json.bak`.
 - `capabilities` inside a machine's section are written only by that machine. When another computer saves that
-  section, the machine's own copy of `capabilities` is kept during the merge.
+  section, the machine's own copy of `capabilities` is kept during the merge, with a new revision so the phone
+  takes the corrected section back. A change of capabilities (drive added, LibreHardwareMonitor started) also bumps
+  the machine's revision; they are read at every start.
 
 Backlog: agents syncing directly with each other on the LAN (they already hear each other's discovery beacons), so
 the phone isn't the only carrier.

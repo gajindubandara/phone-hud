@@ -13,10 +13,10 @@ data (clock, weather, music, processes, resources) from whichever computer is se
 
 ## Status
 
-**Phase 2 done (2026-12-10)**, not committed yet. The agent in `agent/` now also serves music (Windows media
-session; tested with the Spotify PWA), volume, temperatures (LibreHardwareMonitor: the user skipped installing it,
-so untested live) and capabilities. `scripts/bench-agent.ps1` passes with every topic (0.15 % CPU, 75 MB). NVIDIA
-code is still untested until the desktop PC. Next: phase 3 (layout document), only when the user asks.
+**Phase 3 done (2026-12-10)**, not committed yet. Layout document: `shared/widgets.json` (12 widgets),
+`agent/hud/layout/` (model + rules, store with backup, defaults, merge), `GET /api/layout`, `POST /api/layout/sync`,
+`layout` event. 71 tests. Live temperatures (LibreHardwareMonitor, skipped by the user) and NVIDIA readings are
+still untested. Next: phase 4 (the Flutter phone app draws screens), only when the user asks.
 
 Tick the boxes in the roadmap as work gets done, and update this Status section at the end of each phase.
 

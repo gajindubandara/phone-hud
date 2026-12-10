@@ -139,6 +139,11 @@ class Hub:
                 sub.push(name, dict(t.last))
         return sub
 
+    def broadcast(self, event: str, data: dict[str, Any]) -> None:
+        """An event for every open stream, whatever its topics (e.g. `layout` when a section changes)."""
+        for sub in self.subscribers:
+            sub.push(event, data)
+
     def unsubscribe(self, sub: Subscriber) -> None:
         self.subscribers.discard(sub)
         loop = asyncio.get_running_loop()

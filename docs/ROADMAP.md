@@ -93,13 +93,22 @@ change, so a playing app is held for 3 s; web apps are named from their Start Me
 
 ## Phase 3: Layout document
 
-- [ ] `shared/widgets.json` with the 12 version-1 widgets
-- [ ] `layout/model.py`, `store.py` (validation, backup, revisions), `defaults.py` (Home, Processes, this machine's
+- [x] `shared/widgets.json` with the 12 version-1 widgets
+- [x] `layout/model.py`, `store.py` (validation, backup, revisions), `defaults.py` (Home, Processes, this machine's
       Resources), `sync.py` with tests for the merge rules
-- [ ] `GET /api/layout`, `POST /api/layout/sync`, `layout` event
+- [x] `GET /api/layout`, `POST /api/layout/sync`, `layout` event
 
 **Done when:** a fresh start creates `layout.json` with the shared screens and this machine's section; an invalid
 hand-edited file is refused with a clear message; the merge tests pass.
+
+**Phase 3 results** (2026-12-10, laptop):
+
+| Check | Result |
+|---|---|
+| Fresh start creates `layout.json` | ✓ Home, Processes, machine slot (shared) + this machine's section with its capabilities and Resources (with Battery on the laptop); 6 KB |
+| Invalid hand-edited file | ✓ refused, kept as `layout.invalid-<time>.json`, plain message in `hud.log` and `/api/diag` (`layoutProblem`), e.g. `Screen "Home" (shared): widget "home-clock" (clock), portrait: goes past the 4×8 grid`; HUD carries on with `layout.json.bak` (or the defaults) |
+| Merge tests | ✓ revision / later `updatedAt` / `updatedBy` rules, agreeing both ways; newer sections stored, older ones answered; another machine's section carried; this machine's capabilities kept when its section is edited elsewhere; a bad section refuses the whole sync |
+| Tests | 71 passing |
 
 ## Phase 4: Phone app draws screens (laptop only, by IP)
 

@@ -32,6 +32,7 @@ from .topics import Hub
 log = logging.getLogger(__name__)
 
 MAX_BODY = 64 * 1024  # SECURITY §6
+MAX_BODY_FOR = {"/api/layout/sync": 1024 * 1024}  # layout save/sync: 1 MB (SECURITY §6)
 MAX_STREAMS = 8  # SECURITY §6
 MAX_TOPICS_PARAM = 200
 KEEPALIVE_S = 15
@@ -50,6 +51,14 @@ class EndBody(BaseModel):
 class SeekBody(BaseModel):
     model_config = ConfigDict(extra="forbid")
     position: float = Field(ge=0, le=86_400)  # seconds from the start of the song
+
+
+class SyncBody(BaseModel):
+    """The phone's copy of the layout sections (checked section by section by the store)."""
+
+    model_config = ConfigDict(extra="forbid")
+    shared: dict[str, Any] | None = None
+    machines: dict[str, dict[str, Any]] = Field(default_factory=dict, max_length=8)
 
 
 class VolumeBody(BaseModel):
@@ -95,8 +104,9 @@ class Guard:
         origin = headers.get("origin")
         if origin is not None and origin.lower() != f"http://{host.lower()}":
             return await _reject(send, 403, "cross-site request refused")
+        limit = MAX_BODY_FOR.get(scope.get("path", ""), MAX_BODY)
         length = headers.get("content-length")
-        if length is not None and (not length.isdigit() or int(length) > MAX_BODY):
+        if length is not None and (not length.isdigit() or int(length) > limit):
             return await _reject(send, 413, "request too large")
 
         received = 0
@@ -106,7 +116,7 @@ class Guard:
             msg = await receive()
             if msg["type"] == "http.request":
                 received += len(msg.get("body", b""))
-                if received > MAX_BODY:
+                if received > limit:
                     raise HTTPException(413, "request too large")
             return msg
 
@@ -128,12 +138,31 @@ async def _http_error(request: Request, exc: Exception) -> Response:
     return JSONResponse({"detail": detail}, status_code=exc.status_code)
 
 
-def create_app(settings: Settings, hub: Hub | None = None, dev: bool = False):
+def create_app(settings: Settings, hub: Hub | None = None, dev: bool = False, store=None):
+    from .layout.store import LayoutError, LayoutStore
+    from .settings import data_dir
+
     hub = hub or Hub(on_idle=diagnostics.trim)
+    store = store or LayoutStore(data_dir(), settings.id, settings.name)
     streams = 0
 
     async def info(request: Request) -> Response:
-        return JSONResponse({"id": settings.id, "name": settings.name, "version": __version__})
+        revs = store.revisions()
+        return JSONResponse({"id": settings.id, "name": settings.name, "version": __version__,
+                             "sharedRevision": revs["shared"],
+                             "machineRevision": revs["machines"].get(settings.id, 0)})
+
+    async def get_layout(request: Request) -> Response:
+        return JSONResponse(await pool.run(store.snapshot))
+
+    async def layout_sync(request: Request) -> Response:
+        body: SyncBody = await parse_body(request, SyncBody)
+        try:
+            reply = await pool.run(store.merge, body.shared, body.machines)
+        except LayoutError as e:
+            log.warning("layout sync refused: %s", e)
+            return JSONResponse({"detail": "layout refused", "problems": e.problems}, status_code=422)
+        return JSONResponse(reply)
 
     async def stream(request: Request) -> Response:
         nonlocal streams
@@ -240,10 +269,12 @@ def create_app(settings: Settings, hub: Hub | None = None, dev: bool = False):
 
     async def diag(request: Request) -> Response:
         return JSONResponse({"version": __version__, "time": time.time(), "agent": diagnostics.own_usage(),
-                             "streams": streams, "topics": hub.report()})
+                             "streams": streams, "topics": hub.report(), "layoutProblem": store.problem})
 
     routes = [
         Route("/api/info", info),
+        Route("/api/layout", get_layout),
+        Route("/api/layout/sync", layout_sync, methods=["POST"]),
         Route("/api/stream", stream),
         Route("/api/processes", processes),
         Route("/api/processes/{pid:int}/end", end_process, methods=["POST"]),
@@ -262,10 +293,26 @@ def create_app(settings: Settings, hub: Hub | None = None, dev: bool = False):
 
         routes.append(Route("/dev", devpage))
 
+    async def record_capabilities() -> None:
+        from .providers import capabilities
+
+        try:
+            caps = await pool.run(capabilities.collect)
+            if await pool.run(store.set_capabilities, caps):
+                log.info("layout: capabilities updated")
+        except Exception:
+            log.exception("capabilities could not be recorded")
+
     @asynccontextmanager
     async def lifespan(app):
+        loop = asyncio.get_running_loop()
+        await pool.run(store.load)
+        # The store changes in pool threads; the stream lives on the loop.
+        store.on_change = lambda revs: loop.call_soon_threadsafe(hub.broadcast, "layout", revs)
+        caps_task = asyncio.create_task(record_capabilities())
         log.info("HUD %s listening (machine %r, id %s)", __version__, settings.name, settings.id)
         yield
+        caps_task.cancel()
         await hub.close()
 
     app = Starlette(routes=routes, lifespan=lifespan, exception_handlers={HTTPException: _http_error})

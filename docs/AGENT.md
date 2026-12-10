@@ -177,6 +177,12 @@ by name `["pids","name","cpu","mem","count"]`.
 `POST /api/processes/{pid}/end` → `{detail, ended: [pids]}` with `200` ended, `404` gone, `409` name mismatch,
 `403` protected or access denied.
 
+`GET /api/layout` → the whole layout document. `POST /api/layout/sync` with `{shared, machines}` (the phone's
+sections; body up to 1 MB) → the agent checks every section, keeps the newer ones and answers `{shared?, machines}`
+with the sections it has newer or the phone lacks; `422 {problems}` if any section breaks a rule (nothing is stored).
+Every open stream gets a `layout` event `{shared: rev, machines: {id: rev}}` when a section changes. `GET /api/info`
+also gives `sharedRevision` and `machineRevision`.
+
 `GET /api/diag` → HUD's own CPU %, RAM, threads, open streams, and per topic: running, subscribers, samples,
 errors, last and max sample time (ms, measured in the pool thread). Moves to the editor listener in phase 5.
 

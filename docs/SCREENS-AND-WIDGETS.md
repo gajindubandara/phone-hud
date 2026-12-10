@@ -160,8 +160,13 @@ Stored at `%APPDATA%\HUD\layout.json` on each computer and in the phone app's fo
 - `capabilities` is written only by the machine itself (when it starts and when drives or sensors change).
 - A `"portrait": null` or `"landscape": null` hides a widget in that orientation.
 - Saving keeps the previous file as `layout.json.bak`.
-- The agent validates every save: known widget types, inside the grid, no overlaps, sizes within min/max, one
-  `machineSlot`, pre-built screens present. A bad save is refused with a clear message.
+- The agent validates every save: known widget types, inside the grid, no overlaps, sizes within min/max, settings
+  that fit the registry, one `machineSlot`, Processes in the shared screens and one Resources per machine, unique
+  screen ids. A bad save is refused with a clear message (`layout/model.py`, `check()`).
+- The grid is checked as 4 × 8 / 8 × 4 (the Huawei). Other phone shapes (rows from the aspect ratio) are a backlog item.
+- A file that fails these checks at start is never used or overwritten: it is kept as `layout.invalid-<time>.json`,
+  and the agent uses `layout.json.bak` or the defaults.
+- A new machine's Resources screen is built from its capabilities once they are known (e.g. Battery on a laptop).
 
 ## 7. Widgets
 
@@ -230,8 +235,9 @@ and the phone (copied into the app's assets by the build).
 }
 ```
 
-Setting types: `bool`, `number` (min, max, step), `choice` (options), `text`, `color`, `sensor` (from the machine's
-capabilities), `drives` (from the machine's capabilities).
+Setting types: `bool`, `number` (min, max, step), `choice` (options), `text` (maxLength), `color` (`#RRGGBB`),
+`sensors` (a list of sensor ids from the machine's capabilities; empty = automatic), `drives` (a list of drive
+letters; empty = all).
 
 **Adding a widget:**
 
