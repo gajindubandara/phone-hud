@@ -16,7 +16,9 @@ data (clock, weather, music, processes, resources) from whichever computer is se
 **Phase 9 started (2026-12-11), version 0.9.1** (ROADMAP phase 9): screen off in the dark (done, needs a real
 night), Gaming on Home with FPS (done on the laptop with a stand-in game; needs a real game on the desktop),
 Discord voice (done, 0.9.1: agent `providers/discord.py`, editor *Discord*, phone Voice panel with profile
-pictures; tested in a real call on the laptop with the user's own Discord application). HUD 0.9.1 is installed on the laptop and the phone.
+pictures; tested in a real call on the laptop with the user's own Discord application). HUD 0.9.1 is installed on the laptop and the phone. The editor is now a **set-up and settings page only**
+(fixed built-in screens; layout editing switched off with `LAYOUT_EDITING` in `editor.js`, ROADMAP backlog). Phone as
+speaker and mic is planned for later (phase 10, docs/AUDIO.md).
 
 **Phase 8 (2026-12-11), laptop part committed and pushed (private repo github.com/gajindubandara/phone-hud).** Done on the laptop: single instance, versions +
 "update HUD" warning, README, pip-audit, security checklist, night dim/home timeout tested, bench on `HUD.exe` passes

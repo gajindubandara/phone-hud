@@ -3,6 +3,10 @@
 'use strict';
 
 const TOKEN = document.querySelector('meta[name="hud-token"]').content;
+// Changing the phone's screens (widgets, screens, import) is switched off for now: the phone shows the built-in
+// screens and this page is set-up and settings only (the user, 2026-12-11; ROADMAP backlog "Layout editing").
+// Set to true to bring the layout editor back; its code below is unchanged.
+const LAYOUT_EDITING = false;
 const GRID = { portrait: { cols: 4, rows: 8 }, landscape: { cols: 8, rows: 4 } };
 /** Each widget's colour, as on the phone (one colour per kind of data). */
 const TYPE_COLOR = {
@@ -93,7 +97,15 @@ function change(fn, { redraw = true } = {}) {
   S.undo.push(JSON.stringify(S.doc));
   if (S.undo.length > MAX_UNDO) S.undo.shift();
   fn();
+  if (!LAYOUT_EDITING) { autoSave(); return; }
   if (redraw) render(); else renderStatus();
+}
+
+// Settings only: each change is saved by itself (no Save button), a moment after the last one.
+let autoSaveTimer = null;
+function autoSave() {
+  clearTimeout(autoSaveTimer);
+  autoSaveTimer = setTimeout(save, 500);
 }
 
 function allIds() {
@@ -189,7 +201,7 @@ async function load() {
   S.undo = [];
   if (S.editing !== 'shared' && !S.doc.machines[S.editing]) S.editing = 'shared';
   if (!screen()) S.screenId = realScreens()[0]?.id || null;
-  buildPalette();
+  if (LAYOUT_EDITING) buildPalette();
   render();
   msg('');
 }
@@ -244,6 +256,7 @@ function hideProblems() { $('problems').hidden = true; }
 // --- rendering ---------------------------------------------------------------------------------------------------
 
 function render() {
+  if (!LAYOUT_EDITING) { renderConfig(); return; }
   renderEditing();
   renderScreens();
   renderScreenBar();
@@ -251,6 +264,23 @@ function render() {
   renderGrid();
   renderInspector();
   renderStatus();
+}
+
+/** The settings page's cards: a line each on how things stand. */
+async function renderConfig() {
+  const p = S.doc.shared.phone;
+  const wx = S.doc.shared.weather;
+  $('c-weather').textContent = wx ? wx.name : 'Not set';
+  const parts = [`${(p.theme || 'aurora').replace(/^./, (c) => c.toUpperCase())} theme`];
+  if (p.nightDim.enabled) parts.push(`dim ${p.nightDim.from}–${p.nightDim.to}`);
+  if (p.darkOff?.enabled) parts.push('off in the dark');
+  $('c-phone').textContent = parts.join(' · ');
+  const [pair, games, dc] = await Promise.all([
+    api('GET', '/api/editor/phones'), api('GET', '/api/editor/games'), api('GET', '/api/editor/discord'),
+  ]);
+  if (pair.ok) $('c-pair').textContent = pair.data.phones.length ? pair.data.phones.map((x) => x.name).join(', ') : 'No phone paired';
+  if (games.ok) $('c-games').textContent = games.data.games.length ? `${games.data.games.length} added by you; others found by themselves` : 'Found by themselves; none added';
+  if (dc.ok) $('c-discord').textContent = dc.data.user ? `Connected as ${dc.data.user}` : 'Not set up';
 }
 
 function renderStatus() {
@@ -784,7 +814,7 @@ async function weatherSearch() {
       change(() => { S.doc.shared.weather = { name: `${p.name}${region ? `, ${region}` : ''}`.slice(0, 80), lat: p.lat, lon: p.lon, units: $('w-units').value }; }, { redraw: false });
       $('w-current').textContent = `Now: ${S.doc.shared.weather.name} (${p.lat}, ${p.lon})`;
       ul.replaceChildren();
-      msg('Weather location set. Save to send it to the phone.');
+      if (LAYOUT_EDITING) msg('Weather location set. Save to send it to the phone.');
     },
   })));
 }
@@ -1020,6 +1050,15 @@ async function importFile(file) {
 // --- start ---------------------------------------------------------------------------------------------------------
 
 function wire() {
+  if (!LAYOUT_EDITING) {
+    document.body.classList.add('config');
+    document.querySelector('.brand span').textContent = 'settings';
+    $('config').hidden = false;
+    const open = { pair: () => openPair(), phone: openPhone, weather: openWeather, games: openGames, discord: openDiscord, diag: openDiag };
+    for (const b of document.querySelectorAll('#config .card')) b.addEventListener('click', () => open[b.dataset.open]());
+    // The cards' lines follow what the dialogs changed.
+    for (const d of document.querySelectorAll('dialog')) d.addEventListener('close', () => { if (S.doc) renderConfig(); });
+  }
   $('save').addEventListener('click', save);
   $('undo').addEventListener('click', undo);
   $('reload').addEventListener('click', () => { if (!dirty() || confirm('Throw away unsaved changes?')) load(); });
@@ -1060,6 +1099,7 @@ function wire() {
   $('import-file').addEventListener('change', (e) => { importFile(e.target.files[0]); e.target.value = ''; });
   document.addEventListener('keydown', (e) => {
     const typing = ['INPUT', 'SELECT', 'TEXTAREA'].includes(document.activeElement?.tagName);
+    if (!LAYOUT_EDITING) return;
     if ((e.ctrlKey || e.metaKey) && e.key === 's') { e.preventDefault(); save(); }
     else if ((e.ctrlKey || e.metaKey) && e.key === 'z' && !typing) { e.preventDefault(); undo(); }
     else if ((e.key === 'Delete' || e.key === 'Backspace') && !typing && S.selected && !document.querySelector('dialog[open]')) deleteWidget();
@@ -1067,7 +1107,7 @@ function wire() {
   });
   window.addEventListener('beforeunload', (e) => { if (S.doc && dirty()) { e.preventDefault(); e.returnValue = ''; } });
   let t;
-  window.addEventListener('resize', () => { clearTimeout(t); t = setTimeout(() => { if (S.doc) renderGrid(); }, 150); });
+  window.addEventListener('resize', () => { clearTimeout(t); t = setTimeout(() => { if (S.doc && LAYOUT_EDITING) renderGrid(); }, 150); });
 }
 
 installRenderer();

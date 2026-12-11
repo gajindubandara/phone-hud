@@ -1,4 +1,4 @@
-"""Tray icon (pystray on the main thread, as Windows needs): name, Edit screens, Pair a phone, Quit."""
+"""Tray icon (pystray on the main thread, as Windows needs): name, Settings, Pair a phone, Quit."""
 
 from __future__ import annotations
 
@@ -44,8 +44,8 @@ class Tray:
         menu = pystray.Menu(
             pystray.MenuItem(self.title, None, enabled=False),
             pystray.Menu.SEPARATOR,
-            # Default item: a double-click on the icon opens the editor.
-            pystray.MenuItem("Edit screens…", edit, default=True, visible=self.on_edit is not None),
+            # Default item: a double-click on the icon opens the settings page (the editor).
+            pystray.MenuItem("Settings…", edit, default=True, visible=self.on_edit is not None),
             pystray.MenuItem("Pair a phone…", pair, visible=self.on_pair is not None),
             pystray.Menu.SEPARATOR,
             pystray.MenuItem("Quit", quit_),

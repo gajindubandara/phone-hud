@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="hud-token" content="{{TOKEN}}">
-<title>HUD editor</title>
+<title>HUD</title>
 <link rel="stylesheet" href="/editor/vendor/gridstack/gridstack.min.css">
 <link rel="stylesheet" href="/editor/editor.css">
 <link rel="icon" href="/editor/icon.png">
@@ -15,15 +15,31 @@
 <header>
   <strong class="brand"><img src="/editor/icon.png" alt="">HUD <span>editor</span></strong>
   <span id="who" class="muted"></span>
-  <label>Editing <select id="editing"></select></label>
+  <label id="editing-label" class="layout-only">Editing <select id="editing"></select></label>
   <span id="status" class="muted"></span>
   <span class="grow"></span>
-  <button id="undo" type="button" title="Undo the last change (Ctrl+Z)">Undo</button>
-  <button id="reload" type="button" title="Throw away unsaved changes">Reload</button>
-  <button id="save" type="button" class="primary" title="Save (Ctrl+S)">Save</button>
+  <button id="undo" type="button" class="layout-only" title="Undo the last change (Ctrl+Z)">Undo</button>
+  <button id="reload" type="button" class="layout-only" title="Throw away unsaved changes">Reload</button>
+  <button id="save" type="button" class="primary layout-only" title="Save (Ctrl+S)">Save</button>
 </header>
 
-<main>
+<!-- Set-up and settings (2026-12-11): the phone shows the built-in screens; changing them (the layout editor below)
+     is switched off for now (LAYOUT_EDITING in editor.js, ROADMAP backlog "Layout editing"). -->
+<section id="config" class="config-only" hidden>
+  <h1>Set-up and settings</h1>
+  <p class="muted">The phone shows HUD's built-in screens: Home (clock, music, gaming, voice), Processes and each
+    computer's Resources. Changes here reach the phone within a second.</p>
+  <div class="cards">
+    <button type="button" class="card" data-open="pair"><b>Phones &amp; pairing</b><span id="c-pair" class="muted small"></span></button>
+    <button type="button" class="card" data-open="phone"><b>Phone options</b><span id="c-phone" class="muted small"></span></button>
+    <button type="button" class="card" data-open="weather"><b>Weather location</b><span id="c-weather" class="muted small"></span></button>
+    <button type="button" class="card" data-open="games"><b>Games</b><span id="c-games" class="muted small"></span></button>
+    <button type="button" class="card" data-open="discord"><b>Discord voice</b><span id="c-discord" class="muted small"></span></button>
+    <button type="button" class="card" data-open="diag"><b>Diagnostics</b><span class="muted small">How HUD is doing: memory, CPU, streams</span></button>
+  </div>
+</section>
+
+<main class="layout-only">
   <aside id="left">
     <h2>Screens</h2>
     <ul id="screens"></ul>
@@ -49,14 +65,14 @@
 </main>
 
 <footer>
-  <button id="open-weather" type="button">Weather location</button>
-  <button id="open-phone" type="button">Phone options</button>
-  <button id="open-pair" type="button">Phones &amp; pairing</button>
-  <button id="open-games" type="button">Games</button>
-  <button id="open-discord" type="button">Discord</button>
-  <a id="export" href="/api/editor/export" download="hud-layout.json">Export</a>
-  <button id="import" type="button">Import…</button>
-  <button id="open-diag" type="button">Diagnostics</button>
+  <button id="open-weather" type="button" class="layout-only">Weather location</button>
+  <button id="open-phone" type="button" class="layout-only">Phone options</button>
+  <button id="open-pair" type="button" class="layout-only">Phones &amp; pairing</button>
+  <button id="open-games" type="button" class="layout-only">Games</button>
+  <button id="open-discord" type="button" class="layout-only">Discord</button>
+  <a id="export" href="/api/editor/export" download="hud-layout.json" class="layout-only">Export</a>
+  <button id="import" type="button" class="layout-only">Import…</button>
+  <button id="open-diag" type="button" class="layout-only">Diagnostics</button>
   <span class="grow"></span>
   <span id="msg"></span>
 </footer>

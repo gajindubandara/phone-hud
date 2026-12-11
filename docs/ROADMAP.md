@@ -313,6 +313,11 @@ reasons: [AUDIO.md](AUDIO.md). Needs two free virtual sound devices on the compu
 
 ## Backlog
 
+- **Layout editing** (switched off 2026-12-11, the user's choice: fixed built-in screens for now): the editor's
+  screens, widgets, palette, inspector, Undo/Save, Import/Export are hidden and the page is set-up and settings
+  only, saving each change by itself. The code is kept; `LAYOUT_EDITING = true` in `agent/hud/editor/editor.js`
+  brings it back. The layout API and its checks stay as they are
+
 - Widgets from SCREENS-AND-WIDGETS §7.2, one at a time
 - Agents syncing the layout directly on the LAN
 - Process icons

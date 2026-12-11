@@ -26,7 +26,9 @@
 
 - **Agent**: one Python program, the same on both computers. Reads data, keeps the layout document, answers the
   phone, serves the editor, sits in the tray.
-- **Screen editor**: a web page served by the agent, opened from the tray (*Edit screens…*). Reachable **only from
+- **Screen editor**: a web page served by the agent, opened from the tray (*Settings…*). Since 2026-12-11 it is a set-up and settings page only (pairing, phone
+  options, weather, games, Discord, diagnostics); changing the screens is switched off (`LAYOUT_EDITING` in
+  `editor.js`, ROADMAP backlog). Reachable **only from
   the computer itself** ([AGENT.md §4](AGENT.md#4-editor-security)). It edits the whole layout: shared screens and
   every machine's own screens.
 - **Phone app**: draws the shared screens plus the selected machine's screens and updates live when the layout
@@ -172,7 +174,7 @@ hud/
 │   │   │   └── capabilities.py      drives, sensors, GPU kind, battery (for the editor)
 │   │   ├── discovery.py             UDP beacon and probe answers
 │   │   ├── usb.py                   adb track-devices + adb reverse (bundled adb first; tied to HUD by a job)
-│   │   ├── tray.py                  icon, pairing code, Edit screens…, quit
+│   │   ├── tray.py                  icon, Settings…, Pair a phone…, quit
 │   │   ├── window.py                opens the editor in an Edge app window (else the default browser)
 │   │   ├── settings.py
 │   │   ├── pool.py                  the 2-thread pool for blocking calls
