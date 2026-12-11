@@ -13,7 +13,7 @@ data (clock, weather, music, processes, resources) from whichever computer is se
 
 ## Status
 
-**Phase 8 in progress (2026-12-11), not committed; version 0.8.0.** Done on the laptop: single instance, versions +
+**Phase 8 in progress (2026-12-11), laptop part committed and pushed (private repo github.com/gajindubandara/phone-hud); version 0.8.0.** Done on the laptop: single instance, versions +
 "update HUD" warning, README, pip-audit, security checklist, night dim/home timeout tested, bench on `HUD.exe` passes
 (`scripts\bench-agent.ps1 -Exe ...`, runs its own agent on 47831/47833). Firewall fix: install script blocks HUD on
 Public/Domain and its adb everywhere, and removes rules Windows' "Allow access?" prompt made. HUD 0.8.0 is installed
