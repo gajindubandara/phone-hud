@@ -90,6 +90,13 @@ while that machine is off; the change reaches it through the phone ([CONNECTION.
   progress bar); data keeps its own colours. It is `shared.phone.theme`, set in the editor (*Phone options*) or in
   the phone's settings (*Display*), so it reaches both computers; the newer choice wins (CONNECTION §6). The editor's
   page and phone preview follow it. Tables: `common.dart` `hudThemes` and `editor.js` `THEMES`.
+- **Gaming** (2026-12-11, 0.9.0): while a game is in front on the computer (AGENT §2.6), Home's big clock shrinks
+  and a gaming panel fills the lower part: the game's name and how long it has run, the frame rate on the right
+  (green ≥ 60, amber ≥ 30, red below; only when MSI Afterburner's RivaTuner runs on the computer), and the computer's CPU, GPU, RAM
+  and network cards (the Resources cards, with CPU and GPU temperatures as tags when the computer has them: NVIDIA's
+  driver or LibreHardwareMonitor, AGENT §2.2; tall side by side in landscape, one-row stacked in portrait). The top bar's toggle offers Full Clock, Gaming and (with music) Now Playing; a game wins
+  over music; Home goes back to the clock as soon as the game ends. The same "By itself / Only when I tap" setting
+  as Now Playing. The resource topics run only while Gaming is on screen.
 - **Screen off in the dark** (2026-12-11; `shared.phone.darkOff`: `enabled`, `minutes` 1–60, default 5, `darkLux`
   1–200, default 3): while HUD is on screen, a reading below `darkLux` starts a countdown, shown small under
   the settings button; a touch starts it again; 3 s of light ends it. At zero the screen turns off (Android's

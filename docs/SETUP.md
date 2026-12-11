@@ -17,6 +17,7 @@
 | Android NDK 28.2.13676358 (needed by Flutter's Gradle build) | ✅ installed | `android sdk install "ndk/28.2.13676358"` (`cmdline-tools\latest\bin\android.exe`; `sdkmanager` now forwards to it and uses `ndk/<version>` names) |
 | Flutter SDK (stable) | ✅ 3.50.2 at `C:\src\flutter` | Not on winget: `git clone https://github.com/flutter/flutter.git -b stable C:\src\flutter`, add `C:\src\flutter\bin` to the user `PATH`, then `flutter doctor` |
 | LibreHardwareMonitor | optional | For CPU temperatures (AGENT §2.2) |
+| MSI Afterburner (with RivaTuner Statistics Server) | optional | For the frame rate (FPS) on Home's Gaming panel (AGENT §2.6). RTSS must be running; no HUD setting |
 | VS Code extensions: Python, Flutter, Dart | optional | — |
 
 ### 1.2 Python packages (`agent/requirements.txt`)
@@ -65,6 +66,7 @@ fails above the 18 MB ceiling; `-Install` puts it on the phone). `app/android/gr
 | Home network set to **Private** in Windows | The firewall rules only open HUD on Private networks |
 | One admin prompt during install | To add the firewall rules |
 | LibreHardwareMonitor (optional) | CPU and other temperatures |
+| MSI Afterburner / RTSS (optional) | FPS while gaming |
 | Python, libraries, adb | **Not needed**: all inside the `HUD` folder |
 
 ### 1.6 Phone (Huawei Y6 Prime 2018)

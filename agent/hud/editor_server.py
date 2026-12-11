@@ -20,9 +20,9 @@ import secrets
 import urllib.parse
 import urllib.request
 from pathlib import Path
-from typing import Any
+from typing import Annotated, Any
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 from starlette.applications import Starlette
 from starlette.exceptions import HTTPException
 from starlette.requests import Request
@@ -101,6 +101,13 @@ class SaveBody(BaseModel):
     machines: dict[str, dict[str, Any]] = Field(default_factory=dict, max_length=8)
 
 
+class GamesBody(BaseModel):
+    """The user's own game list: exe names (providers/game.py)."""
+
+    model_config = ConfigDict(extra="forbid")
+    games: list[Annotated[str, StringConstraints(pattern=r"^[^\\/:*?\"<>|]{1,80}\.exe$")]] = Field(max_length=100)
+
+
 def _static_files() -> dict[str, tuple[bytes, str]]:
     """The editor's files (not index.html), read once: a few hundred KB, served from memory, no thread per file."""
     out = {}
@@ -174,6 +181,29 @@ def create_editor_app(phone_app, port: int = EDITOR_PORT, token: str | None = No
     async def pairing_close(request: Request) -> Response:
         auth.close_pairing()
         return JSONResponse(pairing_state())
+
+    async def games(request: Request) -> Response:
+        """The game list, the games Windows' Game Bar knows (names only) and the game playing now, if any."""
+        from .providers import game
+
+        known = await pool.run(game.game_bar_exes)
+        names = sorted({p.rsplit("\\", 1)[-1] for p in known})
+        return JSONResponse({"games": state.settings.games, "gameBar": names, "now": hub_game()})
+
+    async def save_games(request: Request) -> Response:
+        from . import settings
+        from .providers import game
+
+        body: GamesBody = await parse_body(request, GamesBody)
+        unique = list(dict.fromkeys(g.strip().lower() for g in body.games))
+        state.settings.games = unique
+        await pool.run(settings.save, state.settings)
+        game.set_own(unique)
+        log.info("game list saved (%d)", len(unique))
+        return JSONResponse({"games": unique})
+
+    def hub_game() -> dict:
+        return state.hub.last("game")
 
     async def phones(request: Request) -> Response:
         return JSONResponse({"phones": auth.list()})
@@ -266,6 +296,8 @@ def create_editor_app(phone_app, port: int = EDITOR_PORT, token: str | None = No
         Route("/api/editor/pairing", pairing),
         Route("/api/editor/pairing/open", pairing_open, methods=["POST"]),
         Route("/api/editor/pairing/close", pairing_close, methods=["POST"]),
+        Route("/api/editor/games", games),
+        Route("/api/editor/games", save_games, methods=["PUT"]),
         Route("/api/editor/phones", phones),
         Route("/api/editor/phones/{id}", remove_phone, methods=["DELETE"]),
     ]

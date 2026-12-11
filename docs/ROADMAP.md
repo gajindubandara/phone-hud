@@ -285,8 +285,14 @@ counts one byte) and restarted every time. 108 agent tests, 12 app tests.
         124 lux, back on the clock at 20:23:18; from Settings it returns to Home). The power button still shows the
         lock screen
   - [ ] A real night and morning
-- [ ] **Gaming on Home**: the agent notices a game in front (fullscreen, Game Bar's list, own list); Home gets a
-      "Full clock / Gaming" toggle and a resources panel, like Now Playing. Best tested on the desktop
+- [ ] **Gaming on Home** (0.9.0): the agent notices a game in front (`providers/game.py`: own list, Game Bar's list,
+      library folders, fullscreen Direct3D); Home gets a "Full Clock / Gaming" toggle and a resources panel (CPU,
+      GPU, RAM and network cards, CPU and GPU temperatures), like Now Playing; editor *Games* for the own list
+  - [x] Built; tested on the laptop with Character Map in the own list: Home switched to Gaming within 2 s and back
+        to the clock when it closed. 113 agent tests, 13 app tests
+  - [x] Network card, GPU temperature also from LibreHardwareMonitor, FPS from RivaTuner (MSI Afterburner):
+        tested with a stand-in RTSS block (144 FPS shown); 115 agent tests
+  - [ ] A real game on the desktop (NVIDIA readings, Game Bar detection, fullscreen, Afterburner's FPS)
 - [ ] **Discord voice**: channel, people (talking), mute, deafen, disconnect through Discord's local RPC with the
       user's own Discord application (one-time set-up); same behaviour as Now Playing. Needs a SECURITY review
 

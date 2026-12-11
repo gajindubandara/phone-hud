@@ -129,7 +129,7 @@
       "name": "GPU",
       "icon": "developer_board",
       "category": "Resources",
-      "topics": ["gpu"],
+      "topics": ["gpu", "temps"],
       "needsMachine": true,
       "minSize": { "w": 1, "h": 1 },
       "maxSize": { "w": 8, "h": 4 },

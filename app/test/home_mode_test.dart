@@ -6,20 +6,38 @@ void main() {
   test('Now Playing follows the music; a tap wins until it starts or stops', () {
     final topics = Topics();
     final mode = HomeMode()..attach(topics, null); // no link: automatic
-    expect(mode.showing, isFalse);
+    expect(mode.showing, HomeView.clock);
+    expect(mode.choices, [HomeView.clock]); // nothing going on: no toggle
 
     topics.apply('media', {'active': true, 'playing': true});
-    expect(mode.showing, isTrue); // music started
+    expect(mode.showing, HomeView.music); // music started
 
-    mode.set(false); // the user wants the full clock
-    expect(mode.showing, isFalse);
+    mode.set(HomeView.clock); // the user wants the full clock
+    expect(mode.showing, HomeView.clock);
 
     topics.apply('media', {'active': false, 'playing': false});
-    expect(mode.showing, isFalse); // stopped: back to automatic
+    expect(mode.showing, HomeView.clock); // stopped: back to automatic
     topics.apply('media', {'active': true, 'playing': true});
-    expect(mode.showing, isTrue); // started again: Now Playing again
+    expect(mode.showing, HomeView.music); // started again: Now Playing again
 
     topics.apply('media', {'playing': false}); // paused: kept for a while
-    expect(mode.showing, isTrue);
+    expect(mode.showing, HomeView.music);
+  });
+
+  test('a game wins over music, and Home returns when it ends', () {
+    final topics = Topics();
+    final mode = HomeMode()..attach(topics, null);
+    topics.apply('media', {'active': true, 'playing': true});
+    topics.apply('game', {'active': true, 'name': 'Hades', 'since': 1765000000});
+    expect(mode.showing, HomeView.game);
+    expect(mode.choices, [HomeView.clock, HomeView.game, HomeView.music]);
+    expect(mode.game.$1, 'Hades');
+
+    mode.set(HomeView.music); // the user picks the player while gaming
+    expect(mode.showing, HomeView.music);
+
+    topics.apply('game', {'active': false});
+    expect(mode.showing, HomeView.music); // game over: the music is still playing
+    expect(mode.choices, [HomeView.clock, HomeView.music]);
   });
 }

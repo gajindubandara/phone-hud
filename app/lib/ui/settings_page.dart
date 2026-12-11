@@ -293,19 +293,20 @@ class _SettingsPageState extends State<SettingsPage> {
         onChanged: link.setRotation,
       ),
       const SizedBox(height: 12),
-      const _Caption('Now Playing'),
+      const _Caption('Now Playing and Gaming'),
       ListenableBuilder(
         listenable: homeMode,
         builder: (context, _) => Segmented<bool>(
           size: 12,
-          items: const [(true, 'When music plays', Colors.white), (false, 'Only when I tap', Colors.white)],
+          items: const [(true, 'By itself', Colors.white), (false, 'Only when I tap', Colors.white)],
           value: homeMode.automatic,
           onChanged: homeMode.setAutomatic,
         ),
       ),
       const SizedBox(height: 6),
       const Text(
-        'Home switches to the big player when the computer starts playing, and back to the full clock after it stops.',
+        'Home switches to Gaming while a game is in front on the computer, to the big player while music plays, and '
+        'back to the full clock after.',
         style: TextStyle(color: dimText, fontSize: 11),
       ),
     ],

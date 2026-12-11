@@ -162,6 +162,18 @@ String? _cpuTemp(Map<String, dynamic> temps) {
   return null;
 }
 
+/// The GPU's temperature from LibreHardwareMonitor, when NVIDIA's driver gives none (Intel, AMD).
+String? _gpuTemp(Map<String, dynamic> temps) {
+  final sensors = (temps['sensors'] as List?)?.cast<Map<String, dynamic>>() ?? const [];
+  Map<String, dynamic>? any;
+  for (final s in sensors) {
+    final n = '${s['name']}';
+    if (n == 'GPU Core') return '${num0(s['c']).round()}°C';
+    if (any == null && n.startsWith('GPU')) any = s;
+  }
+  return any == null ? null : '${num0(any['c']).round()}°C';
+}
+
 class CpuWidget extends StatelessWidget {
   const CpuWidget(this.cell, {super.key});
   final Cell cell;
@@ -291,43 +303,47 @@ class GpuWidget extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final hud = Hud.of(context);
+    final temps = hud.topics['temps'];
     return Tile(
       child: TopicView(
         topic: 'gpu',
         label: 'GPU',
-        builder: (context, d) {
-          final nv = (d['nv'] as List?)?.cast<Map<String, dynamic>>();
-          final g = nv != null && nv.isNotEmpty ? nv.first : null;
-          final extras = cell.settings['showExtras'] != false && g != null;
-          final memUsed = g != null && g['used'] is num ? g['used'] : d['ded'];
-          final chart = cell.settings['showChart'] != false
-              ? Spark([(hud.topics.history('gpu'), gpuColor)], max: 100)
-              : null;
-          final foot = [
-            if (extras && g['power'] is num) '${(g['power'] as num).round()} W',
-            if (extras && g['fan'] is num) 'fan ${(g['fan'] as num).round()}%',
-          ];
-          return _Card(
-            cell: cell,
-            title: 'GPU',
-            color: gpuColor,
-            value: pct(d['load']),
-            sub: memUsed is num && memUsed > 0 ? '${mb(memUsed)} VRAM' : null,
-            tag: extras && g['temp'] is num ? '${(g['temp'] as num).round()}°C' : null,
-            tagColor: upColor,
-            chart: chart,
-            body: foot.isEmpty || chart == null
-                ? null
-                : Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      Expanded(child: chart),
-                      const SizedBox(height: 6),
-                      _Foot(foot.join('  ·  ')),
-                    ],
-                  ),
-          );
-        },
+        builder: (context, d) => ListenableBuilder(
+          listenable: temps,
+          builder: (context, _) {
+            final nv = (d['nv'] as List?)?.cast<Map<String, dynamic>>();
+            final g = nv != null && nv.isNotEmpty ? nv.first : null;
+            final extras = cell.settings['showExtras'] != false && g != null;
+            final memUsed = g != null && g['used'] is num ? g['used'] : d['ded'];
+            final chart = cell.settings['showChart'] != false
+                ? Spark([(hud.topics.history('gpu'), gpuColor)], max: 100)
+                : null;
+            final foot = [
+              if (extras && g['power'] is num) '${(g['power'] as num).round()} W',
+              if (extras && g['fan'] is num) 'fan ${(g['fan'] as num).round()}%',
+            ];
+            return _Card(
+              cell: cell,
+              title: 'GPU',
+              color: gpuColor,
+              value: pct(d['load']),
+              sub: memUsed is num && memUsed > 0 ? '${mb(memUsed)} VRAM' : null,
+              tag: extras && g['temp'] is num ? '${(g['temp'] as num).round()}°C' : _gpuTemp(temps.value),
+              tagColor: upColor,
+              chart: chart,
+              body: foot.isEmpty || chart == null
+                  ? null
+                  : Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Expanded(child: chart),
+                        const SizedBox(height: 6),
+                        _Foot(foot.join('  ·  ')),
+                      ],
+                    ),
+            );
+          },
+        ),
       ),
     );
   }

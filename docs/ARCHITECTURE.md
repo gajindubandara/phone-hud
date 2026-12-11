@@ -166,6 +166,8 @@ hud/
 │   │   │   ├── pdh.py               Windows performance counter query
 │   │   │   ├── media.py             now playing + controls (winrt)
 │   │   │   ├── volume.py            master volume (pycaw)
+│   │   │   ├── game.py              the game in front, if any (ctypes, Game Bar's list)
+│   │   │   ├── rtss.py              FPS from RivaTuner's shared memory (read-only)
 │   │   │   └── capabilities.py      drives, sensors, GPU kind, battery (for the editor)
 │   │   ├── discovery.py             UDP beacon and probe answers
 │   │   ├── usb.py                   adb track-devices + adb reverse (bundled adb first; tied to HUD by a job)
@@ -191,6 +193,7 @@ hud/
 │   │   ├── data/                    topics.dart (patches, 60-point histories), weather.dart, home_mode.dart (Full
 │   │   │                            Clock / Now Playing), phone_status.dart (the phone's battery), dark_off.dart (screen
 │   │   │                            off in the dark: the countdown)
+│   │   ├── widgets/gaming.dart      Home's Gaming panel (the Resources cards)
 │   │   ├── widgets/                 common.dart (look: colours, glass card, pills, charts), registry.dart, clock,
 │   │   │                            now_playing, switcher, weather_tile, music, process_list, resources (CPU,
 │   │   │                            Memory, GPU, Temperatures, Disks, Network, Battery)

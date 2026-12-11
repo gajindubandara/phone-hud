@@ -52,6 +52,7 @@
   <button id="open-weather" type="button">Weather location</button>
   <button id="open-phone" type="button">Phone options</button>
   <button id="open-pair" type="button">Phones &amp; pairing</button>
+  <button id="open-games" type="button">Games</button>
   <a id="export" href="/api/editor/export" download="hud-layout.json">Export</a>
   <button id="import" type="button">Import…</button>
   <button id="open-diag" type="button">Diagnostics</button>
@@ -100,6 +101,19 @@
   <h4>Paired phones</h4>
   <ul id="pr-phones" class="pick"></ul>
   <p class="muted small">Removing a phone stops its key at once; it then has to pair again. At most 4 phones.</p>
+  <div class="row end"><button type="button" class="close primary">Close</button></div>
+</dialog>
+
+<dialog id="dlg-games">
+  <h3>Games on this computer</h3>
+  <p class="muted small">While a game is in front, Home on the phone switches to Gaming (CPU, GPU, RAM, temperatures).
+    HUD finds most games by itself: ones Windows' Game Bar knows, ones in Steam, Epic, Xbox, GOG and other game
+    folders, and ones running fullscreen. Add any it misses by their program name.</p>
+  <div id="g-now"></div>
+  <h4>Your games</h4>
+  <ul id="g-list" class="pick"></ul>
+  <div class="row"><input id="g-add" type="text" placeholder="game.exe" maxlength="84"><button id="g-add-btn" type="button">Add</button></div>
+  <details><summary class="muted small">Games Windows' Game Bar knows (found by themselves)</summary><p id="g-bar" class="muted small"></p></details>
   <div class="row end"><button type="button" class="close primary">Close</button></div>
 </dialog>
 

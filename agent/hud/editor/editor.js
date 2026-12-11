@@ -917,6 +917,37 @@ async function openPair(start = false) {
   if (!$('dlg-pair').open) $('dlg-pair').showModal();
 }
 
+// --- games (providers/game.py) -----------------------------------------------------------------------------------
+let gamesList = [];
+async function refreshGames() {
+  const r = await api('GET', '/api/editor/games');
+  if (!r.ok) { fill($('g-now'), h('p', { class: 'muted', text: 'HUD did not answer.' })); return; }
+  gamesList = r.data.games;
+  const now = r.data.now;
+  fill($('g-now'), now && now.active
+    ? h('p', { class: 'ok', text: `Playing now: ${now.name} (${now.exe})` })
+    : h('p', { class: 'muted small', text: 'No game in front right now (the phone must be on Home to check).' }));
+  fill($('g-list'), ...(gamesList.length ? gamesList.map((g) => h('li', {},
+    h('span', { class: 'mono', text: g }), h('span', { class: 'grow' }),
+    h('button', { type: 'button', class: 'danger', text: 'Remove', onclick: () => saveGames(gamesList.filter((x) => x !== g)) }),
+  )) : [h('li', { class: 'muted', text: 'None added.' })]));
+  $('g-bar').textContent = r.data.gameBar.length ? r.data.gameBar.join(', ') : 'None yet.';
+}
+async function saveGames(list) {
+  const r = await api('PUT', '/api/editor/games', { games: list });
+  if (!r.ok) { msg('Not saved: a game is a program name ending in .exe, like game.exe.', true); return false; }
+  refreshGames();
+  return true;
+}
+async function addGame() {
+  let v = $('g-add').value.trim();
+  if (!v) return;
+  v = v.split(/[\\/]/).pop(); // a full path pasted: keep the file name
+  if (!/\.exe$/i.test(v)) v += '.exe';
+  if (await saveGames([...gamesList, v])) $('g-add').value = '';
+}
+function openGames() { refreshGames(); $('dlg-games').showModal(); }
+
 async function importFile(file) {
   if (!file) return;
   if (file.size > 1024 * 1024) { msg('That file is over 1 MB: not a HUD layout.', true); return; }
@@ -964,6 +995,9 @@ function wire() {
     $('w-current').textContent = 'No location set.';
   });
   $('open-phone').addEventListener('click', openPhone);
+  $('open-games').addEventListener('click', openGames);
+  $('g-add-btn').addEventListener('click', addGame);
+  $('g-add').addEventListener('keydown', (e) => { if (e.key === 'Enter') addGame(); });
   for (const id of ['p-theme', 'p-rotation', 'p-home', 'p-dim', 'p-from', 'p-to', 'p-bright', 'p-doff', 'p-doff-min', 'p-doff-lux']) $(id).addEventListener('change', phoneChanged);
   $('p-bright').addEventListener('input', () => { $('p-bright-v').textContent = $('p-bright').value; });
   $('open-diag').addEventListener('click', openDiag);

@@ -8,6 +8,7 @@ import 'package:material_ui/material_ui.dart';
 import '../data/home_mode.dart';
 import '../layout/size_class.dart';
 import 'common.dart';
+import 'gaming.dart';
 import 'now_playing.dart';
 
 class ClockWidget extends StatefulWidget {
@@ -58,9 +59,10 @@ class _ClockWidgetState extends State<ClockWidget> {
     return ListenableBuilder(
       listenable: homeMode,
       builder: (context, _) {
-        // Now Playing (by itself when music starts, or the top bar's toggle): a smaller clock over a big player;
-        // big clocks only.
-        if (!homeMode.showing || c.size < SizeClass.l) return _clock(c, false);
+        // Now Playing or Gaming (by itself when music or a game starts, or the top bar's toggle): a smaller clock
+        // over a big player or the computer's resources; big clocks only.
+        final view = homeMode.showing;
+        if (view == HomeView.clock || c.size < SizeClass.l) return _clock(c, false);
         return LayoutBuilder(
           builder: (context, box) {
             final landscape = box.maxWidth > box.maxHeight * 1.4;
@@ -68,7 +70,10 @@ class _ClockWidgetState extends State<ClockWidget> {
               children: [
                 Expanded(child: _clock(c, true)),
                 const SizedBox(height: 10),
-                SizedBox(height: box.maxHeight * (landscape ? 0.5 : 0.48), child: const NowPlayingCard()),
+                SizedBox(
+                  height: box.maxHeight * (view == HomeView.game ? (landscape ? 0.58 : 0.6) : (landscape ? 0.5 : 0.48)),
+                  child: view == HomeView.game ? const GamingCard() : const NowPlayingCard(),
+                ),
               ],
             );
           },
@@ -99,7 +104,7 @@ class _ClockWidgetState extends State<ClockWidget> {
       fontSize: f,
       fontWeight: digital ? FontWeight.w600 : FontWeight.w800,
       fontFamily: digital ? mono : null,
-      letterSpacing: digital ? 0 : -0.055 * f,
+      letterSpacing: digital ? 0 : -0.02 * f, // tighter made "34" and "44" touch
       fontFeatures: const [FontFeature.tabularFigures()],
       // The line box hugs the digits (Inter's line has room for accents and descenders the time never has), so
       // the box that is scaled to fit the screen is mostly digit.

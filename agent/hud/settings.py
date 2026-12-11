@@ -7,7 +7,7 @@ import logging
 import os
 import socket
 import uuid
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, field
 from pathlib import Path
 
 log = logging.getLogger(__name__)
@@ -25,12 +25,16 @@ def log_dir() -> Path:
     return Path(base)
 
 
+MAX_GAMES = 100  # the user's own game list (exe names)
+
+
 @dataclass
 class Settings:
     id: str
     name: str
     wifi: bool = True  # False: listen on 127.0.0.1 only (USB) and send no beacon (SECURITY §9)
     usb: bool = True  # False: don't run adb (CONNECTION §3)
+    games: list[str] = field(default_factory=list)  # exe names that count as games (providers/game.py)
 
 
 def load() -> Settings:
@@ -38,8 +42,10 @@ def load() -> Settings:
     path = data_dir() / "settings.json"
     try:
         raw = json.loads(path.read_text(encoding="utf-8"))
+        games = raw.get("games", [])
         return Settings(id=str(raw["id"]), name=str(raw["name"]), wifi=raw.get("wifi", True) is not False,
-                        usb=raw.get("usb", True) is not False)
+                        usb=raw.get("usb", True) is not False,
+                        games=[str(g) for g in games][:MAX_GAMES] if isinstance(games, list) else [])
     except FileNotFoundError:
         pass
     except (ValueError, KeyError, TypeError) as e:

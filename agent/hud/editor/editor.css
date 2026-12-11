@@ -208,3 +208,4 @@ table.diag td, table.diag th { border-bottom: 1px solid var(--line); padding: 4p
 table.diag td:first-child, table.diag th:first-child { text-align: left; font-family: var(--sans); }
 table.diag th { color: var(--muted); font-weight: 600; font-family: var(--sans); }
 #dlg-diag { width: 640px; }
+.mono { font-family: var(--mono); }

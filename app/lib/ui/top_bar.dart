@@ -38,7 +38,7 @@ class TopBar extends StatelessWidget {
                         child: _WeatherPill(hud.weather, wide: wide),
                       ),
                     ),
-                    if (hasClock && homeMode.playing) ...[
+                    if (hasClock && homeMode.choices.length > 1) ...[
                       const SizedBox(width: 6),
                       _ModePill(hud.link, wide: wide),
                       const SizedBox(width: 6),
@@ -327,37 +327,37 @@ class _ModePill extends StatelessWidget {
   final Link link;
   final bool wide;
 
+  static const _labels = {HomeView.clock: 'Full Clock', HomeView.music: 'Now Playing', HomeView.game: 'Gaming'};
+  static const _icons = {
+    HomeView.clock: Icons.schedule_rounded,
+    HomeView.music: Icons.music_note_rounded,
+    HomeView.game: Icons.sports_esports_rounded,
+  };
+
   @override
   Widget build(BuildContext context) {
-    final music = homeMode.showing;
-    if (!wide) {
+    final showing = homeMode.showing;
+    // Narrow (portrait): one icon per view; wide: the names.
+    Widget seg(HomeView v) {
+      final active = v == showing;
+      final color = active ? Colors.black : const Color(0x99FFFFFF);
       return Pill(
-        selected: music,
-        padding: const EdgeInsets.all(6),
-        onTap: () => homeMode.set(!music),
-        child: const Icon(Icons.music_note_rounded, size: 16),
+        selected: active,
+        border: active ? null : Colors.transparent,
+        padding: wide ? const EdgeInsets.symmetric(horizontal: 10, vertical: 5) : const EdgeInsets.all(5),
+        onTap: () => homeMode.set(v),
+        child: wide
+            ? Text(
+                _labels[v]!,
+                style: TextStyle(fontSize: 12, fontWeight: active ? FontWeight.w600 : FontWeight.w500, color: color),
+              )
+            : Icon(_icons[v], size: 15, color: color),
       );
     }
-    Widget seg(String text, bool active, bool value) => Pill(
-      selected: active,
-      border: active ? null : Colors.transparent,
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-      onTap: () => homeMode.set(value),
-      child: Text(
-        text,
-        style: TextStyle(
-          fontSize: 12,
-          fontWeight: active ? FontWeight.w600 : FontWeight.w500,
-          color: active ? Colors.black : const Color(0x99FFFFFF),
-        ),
-      ),
-    );
+
     return Pill(
       padding: const EdgeInsets.all(2),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [seg('Full Clock', !music, false), seg('Now Playing', music, true)],
-      ),
+      child: Row(mainAxisSize: MainAxisSize.min, children: [for (final v in homeMode.choices) seg(v)]),
     );
   }
 }

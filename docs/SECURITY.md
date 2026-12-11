@@ -101,6 +101,11 @@ Limits: 5 wrong codes → pairing locked for 1 minute and the code is replaced; 
 - The layout is validated before saving (types, grid, sizes, ids); text fields are length-limited and shown as text
   only (never as HTML) in the editor and the phone.
 - At most 8 open streams per agent; extra connections are refused.
+- The editor's game list (`PUT /api/editor/games`, 0.9.0): at most 100 exe names, each a plain file name ending in
+  `.exe` (no path, no `\ / : * ? " < > |`), stored in settings.json; only compared with running programs' names,
+  never started or opened.
+- FPS (0.9.0): HUD opens RivaTuner's shared memory (`RTSSSharedMemoryV2`) **read-only** and bounds every read by
+  the block's size; it never writes to it or to the game.
 - No endpoint runs commands or opens files from a path the phone sends. (Shortcut buttons, in the backlog, will need
   an allow-list set in the editor, never commands typed on the phone.)
 

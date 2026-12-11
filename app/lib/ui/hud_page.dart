@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../connection/link.dart';
 import '../data/dark_off.dart';
+import '../data/home_mode.dart';
 import '../data/topics.dart';
 import '../layout/layout_sync.dart';
 import '../widgets/common.dart';
@@ -85,7 +86,7 @@ class _HudPageState extends State<HudPage> {
         child: GestureDetector(
           onLongPress: _openSettings,
           child: ListenableBuilder(
-            listenable: Listenable.merge([hud.layout, hud.link]),
+            listenable: Listenable.merge([hud.layout, hud.link, homeMode]),
             builder: (context, _) => _body(hud),
           ),
         ),
@@ -152,8 +153,14 @@ class _HudPageState extends State<HudPage> {
 
   Set<String> _topicsOf(Hud hud, Section screen, bool landscape) => {
         for (final (w, _) in placed(screen, landscape)) ...hud.registry.topicsOf('${w['type']}'),
-        // A clock watches the music, to switch to Now Playing when it starts (data/home_mode.dart).
-        if (placed(screen, landscape).any((e) => e.$1['type'] == 'clock')) ...['media', 'volume'],
+        // A clock watches the music and games, to switch to Now Playing or Gaming (data/home_mode.dart); Gaming
+        // shows the computer's resources while it is on screen.
+        if (placed(screen, landscape).any((e) => e.$1['type'] == 'clock')) ...[
+          'media',
+          'volume',
+          if (hud.link.agentHasGame) 'game',
+          if (homeMode.showing == HomeView.game) ...['cpu', 'gpu', 'memory', 'network', 'temps'],
+        ],
       };
 
   Widget _waiting(Hud hud) {

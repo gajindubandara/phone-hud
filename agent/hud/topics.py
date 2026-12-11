@@ -59,6 +59,7 @@ TOPICS: dict[str, TopicSpec] = {
     # Event-driven: the interval is only how often a cached reading is looked at (cheap); changes wake it at once.
     "media": TopicSpec(1, "hud.providers.media:MediaSampler"),
     "volume": TopicSpec(10, "hud.providers.volume:VolumeSampler"),
+    "game": TopicSpec(2, "hud.providers.game:GameSampler"),
 }
 
 
@@ -117,6 +118,11 @@ class Hub:
         self.stop_delay = stop_delay
         self._topics = {name: _Topic(name, spec) for name, spec in self.specs.items()}
         self.subscribers: set[Subscriber] = set()
+
+    def last(self, name: str) -> dict[str, Any]:
+        """The topic's latest reading ({} while it is not running)."""
+        t = self._topics.get(name)
+        return dict(t.last) if t else {}
 
     # --- subscribing -------------------------------------------------------------------------------------------
 

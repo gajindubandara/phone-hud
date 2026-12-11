@@ -95,7 +95,9 @@ Windows has no safe built-in way to read CPU temperature; it needs a hardware dr
 2. *Options › Remote Web Server*: on, port 8085.
 3. HUD reads `http://127.0.0.1:8085/data.json` every 2 s and lists its sensors in the machine's `capabilities`.
 
-Without it, the Temperatures widget shows what it has and the editor explains how to get the rest.
+Without it, the Temperatures widget shows what it has and the editor explains how to get the rest. The CPU card
+shows the CPU package temperature and the GPU card the GPU's (NVML first, else LibreHardwareMonitor's "GPU Core") as
+a tag when there is one.
 
 ### 2.3 Music
 
@@ -124,7 +126,26 @@ Volume through `pycaw` (default output device). The phone moves the progress bar
 - The **phone** fetches the forecast from Open-Meteo directly every 15 minutes (no key), so weather works with no
   computer on; the last result is cached. Only the coordinates are sent to Open-Meteo.
 
-### 2.6 Capabilities
+### 2.6 Games
+
+`providers/game.py` (topic `game`, every 2 s, about 0.1–0.6 ms): the foreground window's process is a game when it
+is in the user's own list (settings.json `games`, exe names, set in the editor's *Games*), Windows' Game Bar knows it
+(`HKCU\System\GameConfigStore\Children`, `MatchedExeFullPath`, read every 10 min), it lives in a game library
+folder (Steam `steamapps\common`, Epic, Xbox, GOG, Riot, EA, Ubisoft, Battle.net), or it runs fullscreen with
+Direct3D (`SHQueryUserNotificationState`). Launchers, browsers, players, chat apps and Windows' own programs never
+count (`NOT_GAMES`), unless the user lists them. A found game stays "playing" while its process runs (held by a
+handle, so a reused pid can't fool it), even behind other windows. Only the window title (the game's name) and the
+exe name leave the computer.
+
+**FPS** (`providers/rtss.py`): while a game runs, its frame rate comes from RivaTuner Statistics Server (installed
+with MSI Afterburner), which measures every 3D app for its overlay and publishes the numbers in the shared memory
+block `RTSSSharedMemoryV2`. HUD maps it read-only and reads only the header, each entry's process id and the game's
+entry (the block's entries are large), every 2 s: fps = 1000 · frames / (time1 − time0), the overlay's number. No
+driver, no admin, no injection; without RTSS the block does not exist and `fps` is null. Measuring it ourselves
+(PresentMon, ETW) was the other option: it needs admin rights or the "Performance Log Users" group and costs CPU
+while gaming (decided with the user, 2026-12-11).
+
+### 2.7 Capabilities
 
 `providers/capabilities.py` writes this machine's `capabilities` into its own section at start and when they change
 (drive added, LibreHardwareMonitor started): GPU kind, battery present, drive letters, sensor ids and names. The
@@ -147,6 +168,7 @@ registry). Nothing else is collected.
 | `processes` | 2 s | the list (only with a Process list on screen) |
 | `media` | on change; position every 1 s while playing | title, artist, album, app, playing, position, duration, artId |
 | `volume` | on change | level, muted |
+| `game` | 2 s | active, name, exe, since, fps (0.9.0; an older agent refuses the topic, so the phone asks only 0.9.0+) |
 | `system` | 60 s | computer name, Windows version, uptime |
 
 ### 3.1 Stream format
@@ -170,6 +192,7 @@ comes every 15 s when nothing else is sent. Unknown topics → `400`; more than 
 | `temps` | `available` (LibreHardwareMonitor reachable), `sensors` ([{`id`, `name`, `hw`, `c` °C}]). When unavailable it is probed again every 30 s |
 | `media` | `active`; if active: `app`, `title`, `artist`, `album`, `artId` (or `null`), `playing`, `position`, `duration` (s, `null` if the app gives none), `can` ({`play`, `pause`, `next`, `previous`, `seek`}). Sent on change and every second while playing (position moves) |
 | `volume` | `level` (0–100), `muted`, `device` (default output's name). Sent on change |
+| `game` | `active`; if active: `name` (window title, at most 60 characters), `exe`, `since` (Unix seconds), `why` (`list`, `gamebar`, `library`, `fullscreen`), `fps` (whole frames per second from RTSS, or `null`) |
 
 Media and volume are event-driven: Windows callbacks wake the topic, so changes arrive at once. `GET /api/media/art?id=`
 → JPEG ≤ 300 px (the id is a hash of the picture itself; the last 4 pictures are kept). The picture is read again on every change and 2, 5, 10 and 20 s after a new song: Chrome (Spotify on the web) first gives its own logo and the cover later, without an event. Media controls answer
