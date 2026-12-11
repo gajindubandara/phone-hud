@@ -168,8 +168,10 @@ Limits: 5 wrong codes → pairing locked for 1 minute and the code is replaced; 
   removes rules for programs in HUD's folder that aren't its own.
 - USB: the agent runs only `adb track-devices` and `adb -s <serial> reverse tcp:47801 tcp:47801`; the tunnel ends on
   the phone's `127.0.0.1`, so it adds no listener on the computer. The phone trusts what answers there only if its
-  certificate is one it paired with. The bundled `adb` is Google's platform-tools copy; the build includes its
-  `NOTICE.txt`.
+  certificate is one it paired with. `adb` is Google's platform-tools copy: the published installer doesn't carry it
+  but downloads `platform-tools_r37.0.4-win.zip` from `dl.google.com` at install time, only when the user ticks *USB
+  cable support*, and refuses it unless its SHA-256 matches the one pinned in `hud-setup.iss` (2026-12-12); only
+  `adb.exe`, its two DLLs and `NOTICE.txt` are kept. The local zip still bundles the SDK's copy.
 
 ## 10. Phone app
 

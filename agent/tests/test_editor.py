@@ -132,8 +132,8 @@ def test_builtin_screens_for_reset(ed):
 
 def test_weather_search(ed, monkeypatch):
     monkeypatch.setattr(editor_server, "_weather_search",
-                        lambda q: [{"name": "Kandy", "where": "Central Province, Sri Lanka", "lat": 7.29, "lon": 80.63}])
-    assert ed.get("/api/editor/weather/search?q=Kandy").json()[0]["name"] == "Kandy"
+                        lambda q: [{"name": "Lisbon", "where": "Lisbon, Portugal", "lat": 38.72, "lon": -9.14}])
+    assert ed.get("/api/editor/weather/search?q=Lisbon").json()[0]["name"] == "Lisbon"
     assert ed.get("/api/editor/weather/search?q=K").status_code == 422
 
 

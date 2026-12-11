@@ -18,7 +18,9 @@ night), Gaming on Home with FPS (done on the laptop with a stand-in game; needs 
 Discord voice (done, 0.9.1: agent `providers/discord.py`, editor *Discord*, phone Voice panel with profile
 pictures; tested in a real call on the laptop with the user's own Discord application). HUD 0.9.1 is installed on the laptop and the phone. The editor is now a **set-up and settings page only**
 (fixed built-in screens; layout editing switched off with `LAYOUT_EDITING` in `editor.js`, ROADMAP backlog). Phone as
-speaker and mic is planned for later (phase 10, docs/AUDIO.md).
+speaker and mic is planned for later (phase 10, docs/AUDIO.md). Installer `HUD-Setup-<version>.exe` (Inno Setup; adb
+downloaded at install from Google, pinned SHA-256); releases carry only the installer and the APK. MIT licence; repo
+being made public (2026-12-12), personal details taken out of the docs.
 
 **Phase 8 (2026-12-11), laptop part committed and pushed (private repo github.com/gajindubandara/phone-hud).** Done on the laptop: single instance, versions +
 "update HUD" warning, README, pip-audit, security checklist, night dim/home timeout tested, bench on `HUD.exe` passes

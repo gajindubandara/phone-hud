@@ -102,10 +102,12 @@ installed**: Python, every package, the editor's files, `widgets.json`, the HUD 
 - `hud.spec`: `--noconsole` (no console window), `--onedir` (a folder; starts faster and is flagged by antivirus far
   less than `--onefile`), the icon, data files (editor, `widgets.json`), and hidden imports PyInstaller misses
   (`winrt.*`, `comtypes`, `pycaw`, `uvicorn`'s protocol modules).
-- The script copies `adb.exe`, `AdbWinApi.dll` and `AdbWinUsbApi.dll` from platform-tools into `HUD/tools/adb/`
-  (fine for personal use; check the platform-tools licence before sharing HUD publicly).
+- **adb:** Google's SDK licence doesn't clearly allow passing adb on, so the published **installer carries none**: it
+  downloads Google's platform-tools at install time when the user ticks *USB cable support* (pinned version and
+  SHA-256 in `hud-setup.iss`; update both together). Only the **zip**, for your own computers, gets `adb.exe`,
+  `AdbWinApi.dll` and `AdbWinUsbApi.dll` copied from the SDK's platform-tools into `HUD/tools/adb/`.
 - It zips the result: `dist/HUD-<version>.zip`. Phase 7: **31 MB** zip, 64 MB folder (`dist/agent/HUD`).
-- It makes the **installer** `dist/HUD-Setup-<version>.exe` (0.9.1: **25 MB**) with Inno Setup 6
+- It makes the **installer** `dist/HUD-Setup-<version>.exe` (0.9.1: **22 MB**, no adb) with Inno Setup 6
   (`scripts/hud-setup.iss`; `winget install JRSoftware.InnoSetup` on the build machine only; without it only the
   zip is made). Decided 2026-12-11: an installer, not a one-file `HUD.exe` (that would unpack 64 MB to a temp folder
   at every start: slower, more RAM and disk, flagged by antivirus more often).

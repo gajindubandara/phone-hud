@@ -34,8 +34,10 @@ disk and network use. This manual covers HUD 0.9.1.
      Windows doesn't know it yet.
    - If Windows refuses to run it at all, **Smart App Control** is on. Turn it off or to Evaluation in **Windows
      Security › App & browser control**.
-2. Click through the installer. Windows asks once for permission: that's for the firewall rules that let the phone
-   reach HUD.
+2. Click through the installer.
+   - Leave **USB cable support** ticked if you'll ever connect the phone by cable: the installer then downloads
+     Google's `adb` tool (8 MB). Untick it to use Wi-Fi only.
+   - Windows asks once for permission: that's for the firewall rules that let the phone reach HUD.
 3. HUD starts and sits in the **tray**: the **^** at the right of the taskbar. It also starts with Windows from now on.
 4. **For Wi-Fi:** set your home network to **Private** in **Settings › Network & internet › Wi-Fi › your
    network**. HUD only accepts phones on Private networks. Over a USB cable it works either way.

@@ -25,20 +25,21 @@ if ($LASTEXITCODE -ne 0) { throw 'PyInstaller failed' }
 $ErrorActionPreference = 'Stop'
 $hud = Join-Path $out 'HUD'
 
+# The zip (for your own computers only, not published): HUD\ with adb, install-agent.ps1, uninstall-agent.ps1,
+# hud-tools.ps1. The installer, which is published, carries no adb: it downloads Google's platform-tools at install
+# time when the user picks USB (hud-setup.iss), as Google's SDK licence doesn't clearly allow passing adb on.
+$stage = Join-Path $out 'zip'
+Remove-Item $stage -Recurse -Force -ErrorAction SilentlyContinue
+New-Item -ItemType Directory $stage | Out-Null
+Copy-Item $hud $stage -Recurse
 # adb for the USB cable (usb.py looks in tools\adb next to HUD.exe first).
 $pt = Join-Path $env:LOCALAPPDATA 'Android\Sdk\platform-tools'
-$adbDir = New-Item -ItemType Directory -Force (Join-Path $hud 'tools\adb')
+$adbDir = New-Item -ItemType Directory -Force (Join-Path $stage 'HUD\tools\adb')
 foreach ($f in 'adb.exe', 'AdbWinApi.dll', 'AdbWinUsbApi.dll', 'NOTICE.txt') {
     $src = Join-Path $pt $f
     if (Test-Path $src) { Copy-Item $src $adbDir -Force }
     elseif ($f -ne 'NOTICE.txt') { throw "$src not found: install platform-tools (Android Studio's SDK Manager)" }
 }
-
-# The zip: HUD\, install-agent.ps1, uninstall-agent.ps1, hud-tools.ps1.
-$stage = Join-Path $out 'zip'
-Remove-Item $stage -Recurse -Force -ErrorAction SilentlyContinue
-New-Item -ItemType Directory $stage | Out-Null
-Copy-Item $hud $stage -Recurse
 Copy-Item (Join-Path $PSScriptRoot 'install-agent.ps1'), (Join-Path $PSScriptRoot 'uninstall-agent.ps1'), (Join-Path $PSScriptRoot 'hud-tools.ps1') $stage
 $zip = Join-Path $dist "HUD-$version.zip"
 Remove-Item $zip -Force -ErrorAction SilentlyContinue

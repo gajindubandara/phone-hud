@@ -132,7 +132,7 @@ Huawei: smooth swiping (≈ 60 fps), app RAM ≤ 120 MB, APK ≤ 16 MB.
 | Rotating switches layouts | ✓ (rotation forced with `settings put system user_rotation`) |
 | Ending a process | ✓ a test `PING.EXE`: tap → *End* → "Ended PING.EXE", gone on the laptop, logged by the agent |
 | Laptop off (USB tunnel removed, app restarted) | ✓ clock and weather (cached) show; status "offline"; computer widgets "—"; reconnects by itself within ~10 s when the agent is back |
-| Weather | ✓ Open-Meteo for Katugastota, Kandy (set through the sync route until the editor exists) |
+| Weather | ✓ Open-Meteo for the user's town (set through the sync route until the editor exists) |
 | Swiping (profile build, 12 swipes per orientation) | ≈ 60 fps: raster p50 5–9 ms, p90 8–16 ms; 2–11 frames per 5 s over 16.7 ms (mostly 17–25 ms) |
 | App RAM (`dumpsys meminfo` TOTAL PSS) | 110 MB portrait / 110 MB landscape (≤ 120) ✓ |
 | Cold start to a drawn screen | 1.1–1.4 s (≤ 2 s) ✓ |
@@ -163,7 +163,7 @@ and editor requests from another device or with a foreign `Host` are refused.
 | Saved in the editor → shown on the phone | ✓ Home background changed through the editor API: on the phone after 0.51 s (landscape) and 0.53 s (portrait), screenshot time included |
 | Editor in a browser (headless Edge) | ✓ add screen, add widget by click and by drag, move, resize, settings, landscape placements, undo, save (revision +1 only for the changed section), invalid save shows the problems |
 | Phone size reaches the editor | ✓ `/api/phone/hello` → 720 × 1440, ratio 2 |
-| Foreign `Host` / `Origin`, missing token | ✓ refused (421 / 403) in tests; `192.168.1.4:47803` refuses connections |
+| Foreign `Host` / `Origin`, missing token | ✓ refused (421 / 403) in tests; `192.168.1.10:47803` refuses connections |
 | Agent with the editor open | 45 MB RAM, 7 threads |
 | Tests | 84 agent tests (13 new for the editor), 7 Dart tests |
 
@@ -187,12 +187,12 @@ and editor requests from another device or with a foreign `Host` are refused.
 
 | Check | Result |
 |---|---|
-| Freshly installed app finds the laptop | ✓ "gaji-lap 192.168.1.4" on the pairing page within seconds, through the direct probe: this Wi-Fi (a repeater) drops broadcasts both ways, direct packets pass |
-| Pairs with a code over HTTPS | ✓ check code `C68C 0322` the same on the phone and in the editor; code typed → "gaji-lap · Wi-Fi" with live data; again through the editor dialog |
-| Requests without the key | ✓ `401` (`curl` to `https://192.168.1.4:47801/api/layout`); `http://192.168.1.4:47803` refused |
+| Freshly installed app finds the laptop | ✓ "my-laptop 192.168.1.10" on the pairing page within seconds, through the direct probe: this Wi-Fi (a repeater) drops broadcasts both ways, direct packets pass |
+| Pairs with a code over HTTPS | ✓ check code `C68C 0322` the same on the phone and in the editor; code typed → "my-laptop · Wi-Fi" with live data; again through the editor dialog |
+| Requests without the key | ✓ `401` (`curl` to `https://192.168.1.10:47801/api/layout`); `http://192.168.1.10:47803` refused |
 | Replaced certificate | ✓ phone shows "pair again", sends nothing; original certificate back → reconnects by itself |
 | Phone removed in the editor | ✓ "not paired" on the phone in under 3 s |
-| USB | ✓ HTTPS through `adb reverse`, "gaji-lap · USB"; the key survives an app restart (Keystore) |
+| USB | ✓ HTTPS through `adb reverse`, "my-laptop · USB"; the key survives an app restart (Keystore) |
 | Security tests | ✓ 19 new (`test_security.py`); 103 agent tests in all; 9 Dart tests |
 | Agent | 55 MB after start; 69 MB working set / 45 MB private, 7 threads, 0.15 % CPU while streaming processes over TLS |
 | Phone | release APK 15.8 MB (≤ 16); 84 MB PSS (release build) |
@@ -220,10 +220,10 @@ ports 47811/47813, name "Desktop (sim)"; the real desktop is still to do):
 | Check | Result |
 |---|---|
 | Only the laptop on | ✓ selected by itself (USB) |
-| Both on | ✓ switcher "gaji-lap · USB" \| "Desktop (sim) · Wi-Fi"; a tap switches, Resources changes with it |
+| Both on | ✓ switcher "my-laptop · USB" \| "Desktop (sim) · Wi-Fi"; a tap switches, Resources changes with it |
 | Selected one stopped | ✓ the other selected after ~15 s (wait then 10 s, now 8 s); back within 6 s when it returned |
 | Desktop's Resources edited in the laptop's editor | ✓ background changed (rev 2) → reached the sim agent through the phone → shown when the sim was selected |
-| Cable moved to the desktop | ✓ (tunnel pointed at the sim) "Desktop (sim) · USB" selected within 4–8 s; moved back → "gaji-lap · USB" |
+| Cable moved to the desktop | ✓ (tunnel pointed at the sim) "Desktop (sim) · USB" selected within 4–8 s; moved back → "my-laptop · USB" |
 | Cable reaches the selected machine while on Wi-Fi | moves the connection to the cable (found in testing, added) |
 | `HUD.exe` | 31 MB zip / 64 MB folder; up in 0.4 s; every topic works frozen (media, volume, GPU, processes…); 65 MB / 9 threads on Home, 80 MB / 12 threads on Resources |
 | adb | the watcher reverses the port by itself; a forcibly ended `HUD.exe` used to leave `adb track-devices` running: now tied to HUD by a job object |
@@ -250,13 +250,13 @@ Left for the desktop: Smart App Control, `install-agent.ps1`, pairing, the real 
 | Check | Result |
 |---|---|
 | Single instance | ✓ a second `HUD.exe` opens the running one's editor window and exits (one mutex per data folder, so test agents with their own `HUD_HOME` still run) |
-| Versions | ✓ editor header "gaji-lap · HUD 0.1.0", warning when the phone app is newer (tested with a faked 0.2.0); phone Settings shows both, status line "update HUD" when the computer's is older (Dart tests) |
+| Versions | ✓ editor header "my-laptop · HUD 0.1.0", warning when the phone app is newer (tested with a faked 0.2.0); phone Settings shows both, status line "update HUD" when the computer's is older (Dart tests) |
 | Dependencies | ✓ `pip-audit`: no known vulnerabilities (runtime and dev); Flutter direct packages up to date |
 | Bench, `HUD.exe`, every topic, 5 min | ✓ PASS: CPU 0.11 % average (0.35 % peak 5 s), 87 MB working set (≤ 90), 56 MB private, 12 threads (4 HUD's own), 3.0 KB/s |
 | Bench script | it had not worked since phase 6 (plain HTTP, no key): now pairs itself, runs its own agent in a throwaway data folder on 47831/47833, `-Exe` for `HUD.exe` |
 | Night dim | ✓ turned on in the editor at 00:24 (window 23:00–07:00) → HUD's window brightness `sbrt=0.1` within seconds; off again → system brightness |
 | Home timeout | ✓ 15 s: from the Resources screen back on Home 15 s after the last touch |
-| "update HUD" | ✓ app 0.8.0 with HUD 0.1.0 → "gaji-lap · USB · update HUD", amber dot; HUD updated to 0.8.0 (no admin prompt) → warning gone |
+| "update HUD" | ✓ app 0.8.0 with HUD 0.1.0 → "my-laptop · USB · update HUD", amber dot; HUD updated to 0.8.0 (no admin prompt) → warning gone |
 | Security checks from another device (the phone's `curl` over Wi-Fi) | ✓ `/api/processes` without a key and with a wrong key → 401; editor port → no answer; `HUD.exe` on the Public network → no answer (a development agent with the old `python.exe` rule answered `/api/info` only) |
 | Phone | release APK 15.8 MB; 70 MB PSS on Home (phase 6: 84 MB) |
 | Versions | agent and app now 0.8.0 (1.0.0 when version 1 is finished) |

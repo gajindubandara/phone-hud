@@ -37,7 +37,7 @@ def clock():
 @pytest.fixture
 def apps(hud_home, clock):
     a = Auth(hud_home, clock=clock)
-    phone = create_app(Settings(id="abc", name="test-pc"), auth=a, allowed_hosts={"127.0.0.1", "192.168.1.4"})
+    phone = create_app(Settings(id="abc", name="test-pc"), auth=a, allowed_hosts={"127.0.0.1", "192.168.1.10"})
     editor = create_editor_app(phone, 47803, TOKEN)
     with TestClient(phone, base_url="https://127.0.0.1:47801") as p:
         yield p, TestClient(editor, base_url="http://127.0.0.1:47803"), a
@@ -197,7 +197,7 @@ def test_editor_token_is_no_phone_key_and_phone_key_is_no_editor_token(apps):
 def test_hosts_and_origins(apps):
     p, _, _ = apps
     pair(p)
-    assert p.get("/api/layout", headers={"Host": "192.168.1.4:47801"}).status_code == 200  # the LAN address
+    assert p.get("/api/layout", headers={"Host": "192.168.1.10:47801"}).status_code == 200  # the LAN address
     assert p.get("/api/layout", headers={"Host": "evil.example:47801"}).status_code == 421
     # Any Origin is refused, even this computer's own (the phone app never sends one).
     assert p.get("/api/layout", headers={"Origin": "https://127.0.0.1:47801"}).status_code == 403

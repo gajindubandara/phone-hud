@@ -3,7 +3,7 @@ from hud.providers import capabilities, media, temps
 # A trimmed copy of LibreHardwareMonitor's data.json layout (root › computer › hardware › group › sensor).
 LHM = {
     "id": 0, "Text": "Sensor", "Children": [{
-        "id": 1, "Text": "GAJI-LAP", "Children": [
+        "id": 1, "Text": "MY-LAPTOP", "Children": [
             {"id": 2, "Text": "Intel Core i5", "Children": [
                 {"id": 3, "Text": "Temperatures", "Children": [
                     {"id": 4, "Text": "CPU Package", "Value": "52.0 °C", "SensorId": "/intelcpu/0/temperature/0",

@@ -4,9 +4,11 @@
 #   -Action FirewallCheck   exit 0 when HUD's four rules are in place and nothing else covers -App's programs
 #   -Action FirewallAdd     (needs admin) replace the rules
 #   -Action FirewallRemove  (needs admin) remove them
+#   -Action AdbFromZip -Zip <platform-tools zip>   put adb.exe, its two DLLs and NOTICE.txt in -App\tools\adb
 param(
-    [Parameter(Mandatory)][ValidateSet('Stop', 'FirewallCheck', 'FirewallAdd', 'FirewallRemove')][string]$Action,
-    [Parameter(Mandatory)][string]$App
+    [Parameter(Mandatory)][ValidateSet('Stop', 'FirewallCheck', 'FirewallAdd', 'FirewallRemove', 'AdbFromZip')][string]$Action,
+    [Parameter(Mandatory)][string]$App,
+    [string]$Zip
 )
 $ErrorActionPreference = 'Stop'
 $App = $App.TrimEnd('\')
@@ -46,5 +48,18 @@ switch ($Action) {
         New-NetFirewallRule -Group 'HUD' -DisplayName 'HUD adb (no network)' -Direction Inbound -Action Block -Profile Any -Program $adb | Out-Null
     }
     'FirewallRemove' { Remove-MyRules }
+    'AdbFromZip' {
+        # The zip's SHA-256 was checked by the installer before this runs.
+        Add-Type -AssemblyName System.IO.Compression.FileSystem
+        $dir = New-Item -ItemType Directory -Force (Join-Path $App 'tools\adb')
+        $z = [IO.Compression.ZipFile]::OpenRead($Zip)
+        try {
+            foreach ($name in 'adb.exe', 'AdbWinApi.dll', 'AdbWinUsbApi.dll', 'NOTICE.txt') {
+                $e = $z.GetEntry("platform-tools/$name")
+                if ($e) { [IO.Compression.ZipFileExtensions]::ExtractToFile($e, (Join-Path $dir $name), $true) }
+                elseif ($name -ne 'NOTICE.txt') { exit 1 }
+            }
+        } finally { $z.Dispose() }
+    }
 }
 exit 0
