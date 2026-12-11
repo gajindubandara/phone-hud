@@ -1,5 +1,6 @@
-# Builds HUD.exe (PyInstaller, onedir) and zips it with adb and the install scripts (SETUP §3).
-#   .\scripts\build-agent.ps1         ->  dist\HUD-<version>.zip  (and the folder dist\agent\HUD)
+# Builds HUD.exe (PyInstaller, onedir), zips it with adb and the install scripts, and makes the installer (SETUP §3).
+#   .\scripts\build-agent.ps1   ->  dist\HUD-Setup-<version>.exe, dist\HUD-<version>.zip  (and the folder dist\agent\HUD)
+# The installer needs Inno Setup 6 (winget install JRSoftware.InnoSetup); without it only the zip is made.
 $ErrorActionPreference = 'Stop'
 function Stop-AdbFrom($folder) {
     # HUD's adb starts an adb server that runs from HUD's folder and keeps its files in use: stop it.
@@ -33,12 +34,12 @@ foreach ($f in 'adb.exe', 'AdbWinApi.dll', 'AdbWinUsbApi.dll', 'NOTICE.txt') {
     elseif ($f -ne 'NOTICE.txt') { throw "$src not found: install platform-tools (Android Studio's SDK Manager)" }
 }
 
-# The zip: HUD\, install-agent.ps1, uninstall-agent.ps1.
+# The zip: HUD\, install-agent.ps1, uninstall-agent.ps1, hud-tools.ps1.
 $stage = Join-Path $out 'zip'
 Remove-Item $stage -Recurse -Force -ErrorAction SilentlyContinue
 New-Item -ItemType Directory $stage | Out-Null
 Copy-Item $hud $stage -Recurse
-Copy-Item (Join-Path $PSScriptRoot 'install-agent.ps1'), (Join-Path $PSScriptRoot 'uninstall-agent.ps1') $stage
+Copy-Item (Join-Path $PSScriptRoot 'install-agent.ps1'), (Join-Path $PSScriptRoot 'uninstall-agent.ps1'), (Join-Path $PSScriptRoot 'hud-tools.ps1') $stage
 $zip = Join-Path $dist "HUD-$version.zip"
 Remove-Item $zip -Force -ErrorAction SilentlyContinue
 Add-Type -AssemblyName System.IO.Compression.FileSystem
@@ -48,3 +49,18 @@ Remove-Item $stage -Recurse -Force
 $folderMB = [math]::Round(((Get-ChildItem $hud -Recurse -File | Measure-Object Length -Sum).Sum) / 1MB, 1)
 $zipMB = [math]::Round((Get-Item $zip).Length / 1MB, 1)
 Write-Host "HUD folder: $folderMB MB; zip: $zip ($zipMB MB)"
+
+# The installer (scripts\hud-setup.iss).
+$iscc = @("$env:LOCALAPPDATA\Programs\Inno Setup 6\ISCC.exe", "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe") |
+    Where-Object { Test-Path $_ } | Select-Object -First 1
+if ($iscc) {
+    $ErrorActionPreference = 'Continue'
+    & $iscc /Q "/DAppVersion=$version" "/DHudDir=$hud" "/DIcon=$(Join-Path $root 'build\agent\hud.ico')" "/DOutDir=$dist" `
+        (Join-Path $PSScriptRoot 'hud-setup.iss')
+    if ($LASTEXITCODE -ne 0) { throw 'Inno Setup failed' }
+    $ErrorActionPreference = 'Stop'
+    $setup = Join-Path $dist "HUD-Setup-$version.exe"
+    Write-Host "Installer: $setup ($([math]::Round((Get-Item $setup).Length / 1MB, 1)) MB)"
+} else {
+    Write-Warning 'Inno Setup 6 not found: no installer made (winget install JRSoftware.InnoSetup).'
+}

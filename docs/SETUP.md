@@ -105,6 +105,10 @@ installed**: Python, every package, the editor's files, `widgets.json`, the HUD 
 - The script copies `adb.exe`, `AdbWinApi.dll` and `AdbWinUsbApi.dll` from platform-tools into `HUD/tools/adb/`
   (fine for personal use; check the platform-tools licence before sharing HUD publicly).
 - It zips the result: `dist/HUD-<version>.zip`. Phase 7: **31 MB** zip, 64 MB folder (`dist/agent/HUD`).
+- It makes the **installer** `dist/HUD-Setup-<version>.exe` (0.9.1: **25 MB**) with Inno Setup 6
+  (`scripts/hud-setup.iss`; `winget install JRSoftware.InnoSetup` on the build machine only; without it only the
+  zip is made). Decided 2026-12-11: an installer, not a one-file `HUD.exe` (that would unpack 64 MB to a temp folder
+  at every start: slower, more RAM and disk, flagged by antivirus more often).
 - It first stops an adb server running from `dist/agent/HUD` (left by a test run), which would keep `adb.exe` locked.
 
 ```
@@ -114,13 +118,22 @@ HUD-<version>.zip
 │   ├── _internal/          Python + libraries + editor files
 │   └── tools/adb/          adb.exe, AdbWinApi.dll, AdbWinUsbApi.dll
 ├── install-agent.ps1
-└── uninstall-agent.ps1
+├── uninstall-agent.ps1
+└── hud-tools.ps1           stop HUD, firewall rules (shared with the installer)
 ```
 
 **If antivirus flags `HUD.exe`:** rebuild (each build differs slightly), then try Nuitka
 (`python -m nuitka --standalone --windows-console-mode=disable`); last resort, report a false positive to Microsoft.
 
 ## 4. Installing the agent on a computer
+
+**With the installer (usual):** run `HUD-Setup-<version>.exe` (from the GitHub release). Windows may say "Windows
+protected your PC" (the file isn't code-signed): *More info* › *Run anyway*. It installs for your Windows user only
+(no admin for the files) and does the same as the steps below, with one admin prompt for the firewall rules (none on
+an update when they are already right). It adds **HUD** to Windows' Apps list: uninstall it there (it removes the
+rules and asks before deleting settings, screens and paired phones). Updating: run the newer installer.
+
+**From the zip:**
 
 1. Copy the zip to the computer and unzip it.
 2. Right-click `install-agent.ps1` › *Run with PowerShell*. It:
