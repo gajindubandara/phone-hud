@@ -13,7 +13,7 @@ data (clock, weather, music, processes, resources) from whichever computer is se
 
 ## Status
 
-**Update checks built (2026-12-12), version 0.10.0, not yet released:** both apps check the latest GitHub release daily and offer it (agent `updates.py`, Ed25519-signed `latest.json`, release key in `%USERPROFILE%\.hud-signing`; phone `data/app_update.dart`). Release steps: SETUP §7.
+**Update checks built (2026-12-12), version 0.10.0, released (v0.10.0 on GitHub, installed on the laptop; the phone still has 0.9.1):** both apps check the latest GitHub release daily and offer it (agent `updates.py`, Ed25519-signed `latest.json`, release key in `%USERPROFILE%\.hud-signing`; phone `data/app_update.dart`). Release steps: SETUP §7.
 
 **Phase 9 started (2026-12-11), version 0.9.1** (ROADMAP phase 9): screen off in the dark (done, needs a real
 night), Gaming on Home with FPS (done on the laptop with a stand-in game; needs a real game on the desktop),

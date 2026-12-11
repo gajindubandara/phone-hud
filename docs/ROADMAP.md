@@ -306,7 +306,8 @@ counts one byte) and restarted every time. 108 agent tests, 12 app tests.
         size and SHA-256, silent install, restart); settings page banner, *Updates* card, tray item; 128 agent tests
   - [x] Phone `data/app_update.dart`: top-bar Update pill, dialog, Settings row; APK checked, Android's install
         screen (`REQUEST_INSTALL_PACKAGES`, FileProvider); 16 app tests
-  - [ ] First signed release (0.10.0) published; 0.9.1 copies updated by hand once
+  - [x] First signed release v0.10.0 published (2026-12-12); laptop updated by hand, its check reads the release
+  - [ ] Phone updated to 0.10.0 by hand (not connected at release time)
   - [ ] A real update from 0.10.0 to the next version, on the laptop and the phone
 
 ## Phase 10: Phone as speaker and mic (planned 2026-12-11)
