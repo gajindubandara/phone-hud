@@ -76,6 +76,7 @@ Decided with the user while planning (2026-12-09/10), so don't re-open them with
 | [docs/PERFORMANCE.md](docs/PERFORMANCE.md) | Budgets (CPU, RAM, size, fps) and how to meet and measure them |
 | [docs/SECURITY.md](docs/SECURITY.md) | Threat model and every security rule; source of truth for security |
 | [docs/ROADMAP.md](docs/ROADMAP.md) | Build phases with checkboxes, backlog |
+| [docs/USER-MANUAL.md](docs/USER-MANUAL.md) | For users: install, pair, use, settings, Discord set-up, fixes (keep it in step with the app) |
 | [docs/AUDIO.md](docs/AUDIO.md) | Plan: the phone as the computer's speaker and mic (phase 10, not built) |
 | [docs/SETUP.md](docs/SETUP.md) | Requirements, packaging `HUD.exe`, installing, phone set-up |
 | [docs/PHONEBOX-REFERENCE.md](docs/PHONEBOX-REFERENCE.md) | Which files in the reference project show how something was solved |

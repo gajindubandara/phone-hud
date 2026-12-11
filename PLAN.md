@@ -22,6 +22,7 @@ to install. Last updated 2026-12-10. Current progress: [docs/ROADMAP.md](docs/RO
 | [docs/PERFORMANCE.md](docs/PERFORMANCE.md) | CPU, RAM, size and frame-rate budgets; how they are met and measured |
 | [docs/SECURITY.md](docs/SECURITY.md) | Threats, pairing, keys, HTTPS, editor protection, checks |
 | [docs/ROADMAP.md](docs/ROADMAP.md) | Build phases and backlog |
+| [docs/USER-MANUAL.md](docs/USER-MANUAL.md) | For users: installing, pairing, using the phone, settings, Discord set-up, problems |
 | [docs/AUDIO.md](docs/AUDIO.md) | Plan: the phone as the computer's speaker and mic (phase 10) |
 | [docs/SETUP.md](docs/SETUP.md) | Requirements, packaging, installing, phone set-up |
 | [docs/PHONEBOX-REFERENCE.md](docs/PHONEBOX-REFERENCE.md) | Where the reference project solved the same problems |
