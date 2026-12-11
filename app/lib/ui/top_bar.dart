@@ -321,13 +321,21 @@ class _WeatherPill extends StatelessWidget {
   }
 }
 
-/// Full Clock / Now Playing: two segments, the active one white. Shown only while music plays.
+/// Which Home view: Full Clock, Now Playing, Gaming, Voice (data/home_mode.dart); the active one white. Shown only
+/// while there is something besides the clock. Two choices in landscape: the full names. More, or portrait: an icon
+/// each, and in landscape the active one also gets a short name, so four still fit beside the other pills.
 class _ModePill extends StatelessWidget {
   const _ModePill(this.link, {required this.wide});
   final Link link;
   final bool wide;
 
-  static const _labels = {HomeView.clock: 'Full Clock', HomeView.music: 'Now Playing', HomeView.game: 'Gaming', HomeView.voice: 'Voice'};
+  static const _labels = {
+    HomeView.clock: 'Full Clock',
+    HomeView.music: 'Now Playing',
+    HomeView.game: 'Gaming',
+    HomeView.voice: 'Voice',
+  };
+  static const _short = {HomeView.clock: 'Clock', HomeView.music: 'Music', HomeView.game: 'Game', HomeView.voice: 'Voice'};
   static const _icons = {
     HomeView.clock: Icons.schedule_rounded,
     HomeView.music: Icons.music_note_rounded,
@@ -338,27 +346,36 @@ class _ModePill extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final showing = homeMode.showing;
-    // Narrow (portrait): one icon per view; wide: the names.
+    final choices = homeMode.choices;
+    final names = wide && choices.length <= 2;
     Widget seg(HomeView v) {
       final active = v == showing;
       final color = active ? Colors.black : const Color(0x99FFFFFF);
+      final style = TextStyle(fontSize: 12, fontWeight: active ? FontWeight.w600 : FontWeight.w500, color: color);
       return Pill(
         selected: active,
         border: active ? null : Colors.transparent,
-        padding: wide ? const EdgeInsets.symmetric(horizontal: 10, vertical: 5) : const EdgeInsets.all(5),
+        padding: names
+            ? const EdgeInsets.symmetric(horizontal: 10, vertical: 5)
+            : active && wide
+            ? const EdgeInsets.fromLTRB(7, 5, 9, 5)
+            : const EdgeInsets.all(5),
         onTap: () => homeMode.set(v),
-        child: wide
-            ? Text(
-                _labels[v]!,
-                style: TextStyle(fontSize: 12, fontWeight: active ? FontWeight.w600 : FontWeight.w500, color: color),
-              )
-            : Icon(_icons[v], size: 15, color: color),
+        child: names
+            ? Text(_labels[v]!, style: style)
+            : Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(_icons[v], size: 15, color: color),
+                  if (active && wide) ...[const SizedBox(width: 5), Text(_short[v]!, style: style)],
+                ],
+              ),
       );
     }
 
     return Pill(
       padding: const EdgeInsets.all(2),
-      child: Row(mainAxisSize: MainAxisSize.min, children: [for (final v in homeMode.choices) seg(v)]),
+      child: Row(mainAxisSize: MainAxisSize.min, children: [for (final v in choices) seg(v)]),
     );
   }
 }

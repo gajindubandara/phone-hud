@@ -15,8 +15,8 @@ data (clock, weather, music, processes, resources) from whichever computer is se
 
 **Phase 9 started (2026-12-11), version 0.9.1** (ROADMAP phase 9): screen off in the dark (done, needs a real
 night), Gaming on Home with FPS (done on the laptop with a stand-in game; needs a real game on the desktop),
-Discord voice (built, 0.9.1: agent `providers/discord.py`, editor *Discord*, phone Voice panel; waits for the user's
-own Discord application and a real call). HUD 0.9.1 is installed on the laptop and the phone.
+Discord voice (done, 0.9.1: agent `providers/discord.py`, editor *Discord*, phone Voice panel with profile
+pictures; tested in a real call on the laptop with the user's own Discord application). HUD 0.9.1 is installed on the laptop and the phone.
 
 **Phase 8 (2026-12-11), laptop part committed and pushed (private repo github.com/gajindubandara/phone-hud).** Done on the laptop: single instance, versions +
 "update HUD" warning, README, pip-audit, security checklist, night dim/home timeout tested, bench on `HUD.exe` passes
@@ -74,6 +74,7 @@ Decided with the user while planning (2026-12-09/10), so don't re-open them with
 | [docs/PERFORMANCE.md](docs/PERFORMANCE.md) | Budgets (CPU, RAM, size, fps) and how to meet and measure them |
 | [docs/SECURITY.md](docs/SECURITY.md) | Threat model and every security rule; source of truth for security |
 | [docs/ROADMAP.md](docs/ROADMAP.md) | Build phases with checkboxes, backlog |
+| [docs/AUDIO.md](docs/AUDIO.md) | Plan: the phone as the computer's speaker and mic (phase 10, not built) |
 | [docs/SETUP.md](docs/SETUP.md) | Requirements, packaging `HUD.exe`, installing, phone set-up |
 | [docs/PHONEBOX-REFERENCE.md](docs/PHONEBOX-REFERENCE.md) | Which files in the reference project show how something was solved |
 

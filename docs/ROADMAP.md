@@ -293,11 +293,23 @@ counts one byte) and restarted every time. 108 agent tests, 12 app tests.
   - [x] Network card, GPU temperature also from LibreHardwareMonitor, FPS from RivaTuner (MSI Afterburner):
         tested with a stand-in RTSS block (144 FPS shown); 115 agent tests
   - [ ] A real game on the desktop (NVIDIA readings, Game Bar detection, fullscreen, Afterburner's FPS)
-- [ ] **Discord voice**: channel, people (talking), mute, deafen, disconnect through Discord's local RPC with the
+- [x] **Discord voice**: channel, people (talking), mute, deafen, disconnect through Discord's local RPC with the
       user's own Discord application (one-time set-up); same behaviour as Now Playing
   - [x] SECURITY review (§6), agent (`providers/discord.py`, 0.9.1), editor *Discord* dialog, phone Voice panel
         from the user's mockup; tests with a fake Discord (120 agent, 15 app)
-  - [ ] The user's Discord application, Connect, and a real call on the laptop
+  - [x] The user's Discord application, Connect, and a real call on the laptop (2026-12-11: people, speaking and
+        profile pictures shown on the phone)
+
+## Phase 10: Phone as speaker and mic (planned 2026-12-11)
+
+The user's wish: hear the computer on the phone and talk through its mic; choose speaker, mic or both. Plan and
+reasons: [AUDIO.md](AUDIO.md). Needs two free virtual sound devices on the computer (VB-CABLE, Hi-Fi Cable).
+
+- [ ] Spike, speaker only: Hi-Fi Cable → phone over USB and Wi-Fi; measure delay, CPU, dropouts; PCM or Opus
+- [ ] Mic: phone → VB-CABLE; echo test on the Huawei (loudspeaker, earphones)
+- [ ] Discord's input/output switched through RPC; Voice panel buttons, phone Settings (Off / Speaker / Mic /
+      Both), MIC pill, ends with the call
+- [ ] SECURITY review, budgets, docs; cables installed and tested on the desktop
 
 ## Backlog
 
