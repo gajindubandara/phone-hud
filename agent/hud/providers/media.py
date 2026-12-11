@@ -208,7 +208,8 @@ class MediaSampler:
         p = await self.session.try_get_media_properties_async()
         title, artist, album = p.title or "", p.artist or "", p.album_title or ""
         song = {"title": title, "artist": artist, "album": album}
-        if song != self.props:
+        same_song = song == self.props
+        if not same_song:
             now = time.monotonic()
             self.recheck_at = [now + t for t in ART_RECHECK_S]
         self.props = song
@@ -227,6 +228,8 @@ class MediaSampler:
                         ART.popitem(last=False)
                 else:
                     ART.move_to_end(art_id)
+        if same_song and art_id and art_id != self.art_id:
+            self.recheck_at = []  # the cover came: no more checks for this song
         self.art_id = art_id
 
     async def sample(self) -> dict[str, Any]:
