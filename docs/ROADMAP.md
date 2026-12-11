@@ -294,7 +294,10 @@ counts one byte) and restarted every time. 108 agent tests, 12 app tests.
         tested with a stand-in RTSS block (144 FPS shown); 115 agent tests
   - [ ] A real game on the desktop (NVIDIA readings, Game Bar detection, fullscreen, Afterburner's FPS)
 - [ ] **Discord voice**: channel, people (talking), mute, deafen, disconnect through Discord's local RPC with the
-      user's own Discord application (one-time set-up); same behaviour as Now Playing. Needs a SECURITY review
+      user's own Discord application (one-time set-up); same behaviour as Now Playing
+  - [x] SECURITY review (§6), agent (`providers/discord.py`, 0.9.1), editor *Discord* dialog, phone Voice panel
+        from the user's mockup; tests with a fake Discord (120 agent, 15 app)
+  - [ ] The user's Discord application, Connect, and a real call on the laptop
 
 ## Backlog
 

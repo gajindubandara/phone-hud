@@ -44,7 +44,7 @@ class Link extends ChangeNotifier {
   static const watchEvery = Duration(seconds: 5);
   static const switchAfter = Duration(seconds: 8); // the selected one silent this long → the other one
   static const seenFor = Duration(seconds: 12); // a machine counts as on for this long after it answered
-  static const appVersion = '0.9.0'; // keep equal to pubspec.yaml (a test checks)
+  static const appVersion = '0.9.1'; // keep equal to pubspec.yaml (a test checks)
 
   /// The selected computer's HUD version (from `/api/info`), once connected.
   String? agentVersion;
@@ -54,6 +54,9 @@ class Link extends ChangeNotifier {
 
   /// The computer's HUD knows the `game` topic (0.9.0): an older one refuses a stream that asks for it.
   bool get agentHasGame => agentVersion != null && !versionNewer('0.9.0', agentVersion!);
+
+  /// The `discord` topic (0.9.1).
+  bool get agentHasDiscord => agentVersion != null && !versionNewer('0.9.1', agentVersion!);
 
   final Prefs prefs;
   final LayoutStore layout;

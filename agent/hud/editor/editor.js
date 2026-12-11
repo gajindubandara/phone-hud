@@ -948,6 +948,54 @@ async function addGame() {
 }
 function openGames() { refreshGames(); $('dlg-games').showModal(); }
 
+// --- Discord voice (providers/discord.py) ---------------------------------------------------------------------------
+const DC_STATES = {
+  voice: 'In a voice channel now.', idle: 'Connected to Discord.', setup: 'Not connected yet.',
+  closed: 'Discord is not running, or did not answer.', off: '',
+};
+function showDiscord(d) {
+  $('dc-id').value = d.clientId || '';
+  $('dc-secret').value = '';
+  $('dc-secret').placeholder = d.hasSecret ? 'saved (type to replace)' : '';
+  $('dc-redirect').textContent = d.redirect;
+  const s = d.status || {};
+  const lines = [];
+  if (d.user) lines.push(h('p', { class: 'ok', text: `Connected as ${d.user}.` }));
+  else lines.push(h('p', { class: 'muted small', text: d.clientId ? 'Saved; click Connect.' : 'Not set up.' }));
+  if (d.user && DC_STATES[s.state]) lines.push(h('p', { class: 'muted small', text: `${DC_STATES[s.state]} ${s.detail || ''}` }));
+  if (d.connecting) lines.push(h('p', { class: 'muted', text: 'Waiting for you in Discord…' }));
+  fill($('dc-state'), ...lines);
+  $('dc-forget').disabled = !d.clientId;
+}
+async function refreshDiscord() {
+  const r = await api('GET', '/api/editor/discord');
+  if (r.ok) showDiscord(r.data);
+}
+async function saveDiscord() {
+  const body = { clientId: $('dc-id').value.trim() };
+  const secret = $('dc-secret').value.trim();
+  if (secret) body.clientSecret = secret;
+  const r = await api('PUT', '/api/editor/discord', body);
+  if (!r.ok) { msg('Not saved: the Client ID is a long number, the secret letters, digits, - and _.', true); return false; }
+  showDiscord(r.data);
+  return true;
+}
+async function connectDiscord() {
+  if (!(await saveDiscord())) return;
+  fill($('dc-state'), h('p', { class: 'muted', text: 'Look at Discord: click Authorize in its window (2 minutes)…' }));
+  $('dc-connect').disabled = true;
+  const r = await api('POST', '/api/editor/discord/connect');
+  $('dc-connect').disabled = false;
+  if (r.ok) { showDiscord(r.data); msg('Connected to Discord.'); return; }
+  fill($('dc-state'), h('p', { class: 'error', text: `Not connected: ${r.data?.detail ?? r.status}` }));
+}
+async function forgetDiscord() {
+  if (!confirm('Remove the Discord set-up from this computer?')) return;
+  const r = await api('DELETE', '/api/editor/discord');
+  if (r.ok) showDiscord(r.data);
+}
+function openDiscord() { refreshDiscord(); $('dlg-discord').showModal(); }
+
 async function importFile(file) {
   if (!file) return;
   if (file.size > 1024 * 1024) { msg('That file is over 1 MB: not a HUD layout.', true); return; }
@@ -996,6 +1044,9 @@ function wire() {
   });
   $('open-phone').addEventListener('click', openPhone);
   $('open-games').addEventListener('click', openGames);
+  $('open-discord').addEventListener('click', openDiscord);
+  $('dc-connect').addEventListener('click', connectDiscord);
+  $('dc-forget').addEventListener('click', forgetDiscord);
   $('g-add-btn').addEventListener('click', addGame);
   $('g-add').addEventListener('keydown', (e) => { if (e.key === 'Enter') addGame(); });
   for (const id of ['p-theme', 'p-rotation', 'p-home', 'p-dim', 'p-from', 'p-to', 'p-bright', 'p-doff', 'p-doff-min', 'p-doff-lux']) $(id).addEventListener('change', phoneChanged);

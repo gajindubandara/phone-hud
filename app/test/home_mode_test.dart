@@ -40,4 +40,24 @@ void main() {
     expect(mode.showing, HomeView.music); // game over: the music is still playing
     expect(mode.choices, [HomeView.clock, HomeView.music]);
   });
+
+  test('voice comes after a game, before music, and stays a while after leaving', () {
+    final topics = Topics();
+    final mode = HomeMode()..attach(topics, null);
+    topics.apply('media', {'active': true, 'playing': true});
+    topics.apply('discord', {'state': 'voice', 'channel': 'general', 'people': []});
+    expect(mode.showing, HomeView.voice);
+    expect(mode.choices, [HomeView.clock, HomeView.voice, HomeView.music]);
+    topics.apply('game', {'active': true, 'name': 'Hades'});
+    expect(mode.showing, HomeView.game);
+    topics.apply('game', {'active': false});
+    expect(mode.showing, HomeView.voice);
+
+    topics.apply('discord', {'state': 'idle', 'rejoin': true}); // left: Reconnect stays offered for a minute
+    expect(mode.showing, HomeView.voice);
+    topics.apply('discord', {'state': 'voice'});
+    expect(mode.showing, HomeView.voice);
+    topics.apply('discord', {'state': 'idle', 'rejoin': false}); // left from the computer, nothing to go back to
+    expect(mode.showing, HomeView.music);
+  });
 }

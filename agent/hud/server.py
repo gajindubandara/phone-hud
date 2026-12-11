@@ -83,6 +83,11 @@ class PairBody(BaseModel):
     device: str = Field(min_length=1, max_length=40, pattern=r"^[^\x00-\x1f\x7f]+$")
 
 
+class OnBody(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    on: bool
+
+
 class VolumeBody(BaseModel):
     model_config = ConfigDict(extra="forbid")
     level: int | None = Field(default=None, ge=0, le=100)
@@ -364,6 +369,50 @@ def create_app(settings: Settings, hub: Hub | None = None, store=None, auth: Aut
         state = await pool.run(v.set_volume, body.level, body.muted)
         return JSONResponse(state)
 
+    async def discord_control(request: Request) -> Response:
+        """Mute, deafen or leave the voice channel (AGENT §2.8)."""
+        import asyncio
+
+        from .providers import discord
+
+        action = request.path_params["action"]
+        if action == "leave":
+            cmd, args = "SELECT_VOICE_CHANNEL", {"channel_id": None}
+        elif action == "rejoin":  # the channel left last (the phone's Reconnect)
+            cmd, args = "REJOIN", {}
+        elif action in ("mute", "deaf"):
+            body: OnBody = await parse_body(request, OnBody)
+            cmd, args = "SET_VOICE_SETTINGS", {action: body.on}
+        else:
+            raise HTTPException(404, "unknown action")
+        try:
+            await asyncio.wait_for(asyncio.wrap_future(discord.command(cmd, args)), 5)
+            ok = True
+        except Exception as e:
+            log.info("discord %s failed: %s", action, e)
+            ok = False
+        return JSONResponse({"ok": ok}, status_code=200 if ok else 409)
+
+    avatar_slots = None
+
+    async def discord_avatar(request: Request) -> Response:
+        """A profile picture of someone in the call (AGENT §2.8), fetched once from Discord and kept in memory."""
+        import asyncio
+
+        from .providers import discord
+
+        nonlocal avatar_slots
+        uid, h = request.query_params.get("user", ""), request.query_params.get("hash", "")
+        if not (discord.USER_ID.match(uid) and discord.AVATAR_HASH.match(h)) or not discord.in_call(uid, h):
+            raise HTTPException(404, "no such picture")
+        if avatar_slots is None:
+            avatar_slots = asyncio.Semaphore(2)
+        async with avatar_slots:  # its own threads: a slow download must not hold the pool
+            data = await asyncio.to_thread(discord.avatar, uid, h)
+        if data is None:
+            raise HTTPException(404, "no such picture")
+        return Response(data, media_type="image/png", headers={"Cache-Control": "private, max-age=86400"})
+
     async def capabilities(request: Request) -> Response:
         from .providers import capabilities as c
 
@@ -399,6 +448,8 @@ def create_app(settings: Settings, hub: Hub | None = None, store=None, auth: Aut
         Route("/api/media/seek", media_seek, methods=["POST"]),
         Route("/api/media/{action}", media_control, methods=["POST"]),
         Route("/api/volume", volume, methods=["POST"]),
+        Route("/api/discord/avatar", discord_avatar),
+        Route("/api/discord/{action}", discord_control, methods=["POST"]),
         Route("/api/capabilities", capabilities),
         Route("/api/phone/hello", phone_hello, methods=["POST"]),
         Route("/api/diag", diag),

@@ -41,6 +41,9 @@ Security rules: [SECURITY.md](SECURITY.md).
 | `POST /api/media/{play\|pause\|toggle\|next\|previous}` | phone | Media control |
 | `POST /api/media/seek` | phone | body `{position}` (if the app supports it) |
 | `POST /api/volume` | phone | body `{level 0–100}` or `{muted}` |
+| `POST /api/discord/{mute\|deaf}` | phone | body `{on}`: mute or deafen yourself in Discord (0.9.1, §2.8) |
+| `GET /api/discord/avatar?user=…&hash=…` | phone | A 64 px profile picture of someone in the call (PNG); `404` for anyone else |
+| `POST /api/discord/{leave\|rejoin}` | phone | Leave the voice channel / go back to the one left last; `409` when Discord isn't connected |
 
 ### 1.4 Editor
 
@@ -59,6 +62,9 @@ Security rules: [SECURITY.md](SECURITY.md).
 | `GET /api/editor/diag` | The same report as `/api/diag` (agent RAM/CPU/threads, streams, topics), for the Diagnostics dialog |
 | `GET /api/editor/pairing` | `{open, code, secondsLeft, lockedSeconds, lastPaired, phones, maxPhones, checkCode}` |
 | `POST /api/editor/pairing/open`, `…/close` | Open pairing for 2 minutes (new code) / close it |
+| `GET /api/editor/games`, `PUT /api/editor/games` | The user's game list, Game Bar's names and the game playing now (§2.6) |
+| `GET /api/editor/discord`, `PUT …`, `DELETE …` | Discord set-up (§2.8): `{clientId, hasSecret, user, redirect, status}` (never the secret or tokens); PUT `{clientId, clientSecret?}`; DELETE forgets it all |
+| `POST /api/editor/discord/connect` | Asks Discord (a window in the Discord app); waits up to 2 min for Authorize, then swaps the code for tokens |
 | `GET /api/editor/phones`, `DELETE /api/editor/phones/{id}` | Paired phones `{id, name, paired, seen}` (never the hash), remove one: its key stops at once and its stream ends |
 
 Every phone route (§1.1–1.3) except `/api/info` and `/api/pair` needs the phone's key ([SECURITY.md §3](SECURITY.md#3-keys-and-requests)).
@@ -151,6 +157,34 @@ while gaming (decided with the user, 2026-12-11).
 (drive added, LibreHardwareMonitor started): GPU kind, battery present, drive letters, sensor ids and names. The
 editor uses them for pickers, also when editing this machine from the other computer.
 
+### 2.8 Discord voice
+
+`providers/discord.py` (topic `discord`, 0.9.1): the voice channel you are in on this computer's Discord app, who is
+there, who talks, your mute and deafen, and the connection's ping, through **Discord's local RPC** (the named pipe
+`\\.\pipe\discord-ipc-N` the Discord app opens). Voice over RPC needs the scopes `rpc`, `rpc.voice.read` and
+`rpc.voice.write`, which Discord gives only to approved apps, their owner and up to 50 testers; so every user makes
+their **own** Discord application once (SETUP §4.1) and enters its Client ID and Secret in the editor's *Discord*.
+
+- **Connect** (editor): handshake, `AUTHORIZE` (Discord shows its own window; the user clicks Authorize), the code is
+  swapped for tokens at `https://discord.com/api/oauth2/token` with redirect `http://127.0.0.1` (must be listed in
+  the app's OAuth2 page). Id, secret and tokens are kept in `%APPDATA%\HUD\discord.bin`, sealed with DPAPI for the
+  Windows user. The token is refreshed a day before it ends, or when Discord refuses it.
+- **While the topic runs** (Home on screen): one thread `hud-discord` holds the pipe: `AUTHENTICATE`, subscribe
+  `VOICE_CHANNEL_SELECT`, `VOICE_SETTINGS_UPDATE`, `VOICE_CONNECTION_STATUS`, and per channel `VOICE_STATE_*` and
+  `SPEAKING_START/STOP`. It looks for frames every 150 ms (`PeekNamedPipe`; nothing waits on the pipe) and wakes the
+  hub on each change, so speaking shows within about 0.2 s. Without Discord or a set-up it looks again every 10 s.
+  The thread and pipe close with the topic.
+- **Content:** `state` (`voice`, `idle`, `setup`, `closed`), `guild`, `channel`, `link` (Discord's voice
+  connection state), `ping` (ms), `mute`, `deaf` (yours), `rejoin` (a channel to go back to), `people` (up to 25:
+  `id`, `name` (nick, display name or user name, 32 characters), `avatar`, `me`, `speaking`, `mute`, `deaf`; you first).
+- **Controls:** `SET_VOICE_SETTINGS {mute|deaf}`, `SELECT_VOICE_CHANNEL {channel_id: null}` to leave, and the last
+  channel's id to rejoin.
+- **Profile pictures** (the user's wish, 2026-12-11): each person carries `avatar` (Discord's picture hash, checked
+  `(a_)?` + 32 hex, or null). `GET /api/discord/avatar?user=&hash=` answers only for someone in the call now: the
+  agent fetches `https://cdn.discordapp.com/avatars/{user}/{hash}.png?size=64` once (6 s timeout, PNG only, at most
+  256 KB, 2 at a time, in their own threads), keeps the last 40 in memory and serves them with a day's cache (a new
+  picture has a new hash). People without a picture, or until it loads, show their initials.
+
 ## 3. Topics
 
 The phone subscribes only to the topics the **screen on display** needs (each widget lists its topics in the
@@ -169,6 +203,7 @@ registry). Nothing else is collected.
 | `media` | on change; position every 1 s while playing | title, artist, album, app, playing, position, duration, artId |
 | `volume` | on change | level, muted |
 | `game` | 2 s | active, name, exe, since, fps (0.9.0; an older agent refuses the topic, so the phone asks only 0.9.0+) |
+| `discord` | on change | state, guild, channel, link, ping, mute, deaf, rejoin, people (0.9.1, §2.8; the phone asks only 0.9.1+) |
 | `system` | 60 s | computer name, Windows version, uptime |
 
 ### 3.1 Stream format

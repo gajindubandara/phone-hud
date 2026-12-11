@@ -53,6 +53,7 @@
   <button id="open-phone" type="button">Phone options</button>
   <button id="open-pair" type="button">Phones &amp; pairing</button>
   <button id="open-games" type="button">Games</button>
+  <button id="open-discord" type="button">Discord</button>
   <a id="export" href="/api/editor/export" download="hud-layout.json">Export</a>
   <button id="import" type="button">Import…</button>
   <button id="open-diag" type="button">Diagnostics</button>
@@ -115,6 +116,29 @@
   <div class="row"><input id="g-add" type="text" placeholder="game.exe" maxlength="84"><button id="g-add-btn" type="button">Add</button></div>
   <details><summary class="muted small">Games Windows' Game Bar knows (found by themselves)</summary><p id="g-bar" class="muted small"></p></details>
   <div class="row end"><button type="button" class="close primary">Close</button></div>
+</dialog>
+
+<dialog id="dlg-discord">
+  <h3>Discord voice</h3>
+  <p class="muted small">While you are in a Discord voice channel on this computer, Home on the phone shows who is
+    there and who talks, with Mute, Deafen and Disconnect. Discord lets only an app's owner use this, so you make
+    your own (free) Discord application once:</p>
+  <ol class="small">
+    <li>Open <span class="mono">discord.com/developers/applications</span> and click <b>New Application</b> (call it HUD).</li>
+    <li>On its <b>OAuth2</b> page, add the redirect <span class="mono" id="dc-redirect">http://127.0.0.1</span> and save.</li>
+    <li>Copy the <b>Client ID</b> and the <b>Client Secret</b> (Reset Secret shows it) into the boxes below.</li>
+    <li>Click <b>Connect</b>, then <b>Authorize</b> in the window Discord opens.</li>
+  </ol>
+  <div class="row"><label for="dc-id">Client ID</label><input id="dc-id" type="text" inputmode="numeric" maxlength="22" autocomplete="off"></div>
+  <div class="row"><label for="dc-secret">Client Secret</label><input id="dc-secret" type="password" maxlength="128" autocomplete="off"></div>
+  <p class="muted small">The secret and Discord's answer are kept sealed for your Windows account on this computer;
+    they never go to the phone.</p>
+  <div id="dc-state"></div>
+  <div class="row end">
+    <button id="dc-forget" type="button" class="danger">Remove</button>
+    <button id="dc-connect" type="button">Connect</button>
+    <button type="button" class="close primary">Close</button>
+  </div>
 </dialog>
 
 <dialog id="dlg-diag">

@@ -153,12 +153,14 @@ class _HudPageState extends State<HudPage> {
 
   Set<String> _topicsOf(Hud hud, Section screen, bool landscape) => {
         for (final (w, _) in placed(screen, landscape)) ...hud.registry.topicsOf('${w['type']}'),
-        // A clock watches the music and games, to switch to Now Playing or Gaming (data/home_mode.dart); Gaming
+        // A clock watches the music, games and Discord voice, to switch to Now Playing, Gaming or Voice
+        // (data/home_mode.dart); Gaming
         // shows the computer's resources while it is on screen.
         if (placed(screen, landscape).any((e) => e.$1['type'] == 'clock')) ...[
           'media',
           'volume',
           if (hud.link.agentHasGame) 'game',
+          if (hud.link.agentHasDiscord) 'discord',
           if (homeMode.showing == HomeView.game) ...['cpu', 'gpu', 'memory', 'network', 'temps'],
         ],
       };

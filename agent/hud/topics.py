@@ -60,6 +60,7 @@ TOPICS: dict[str, TopicSpec] = {
     "media": TopicSpec(1, "hud.providers.media:MediaSampler"),
     "volume": TopicSpec(10, "hud.providers.volume:VolumeSampler"),
     "game": TopicSpec(2, "hud.providers.game:GameSampler"),
+    "discord": TopicSpec(5, "hud.providers.discord:DiscordSampler"),
 }
 
 

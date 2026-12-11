@@ -327,11 +327,12 @@ class _ModePill extends StatelessWidget {
   final Link link;
   final bool wide;
 
-  static const _labels = {HomeView.clock: 'Full Clock', HomeView.music: 'Now Playing', HomeView.game: 'Gaming'};
+  static const _labels = {HomeView.clock: 'Full Clock', HomeView.music: 'Now Playing', HomeView.game: 'Gaming', HomeView.voice: 'Voice'};
   static const _icons = {
     HomeView.clock: Icons.schedule_rounded,
     HomeView.music: Icons.music_note_rounded,
     HomeView.game: Icons.sports_esports_rounded,
+    HomeView.voice: Icons.headset_mic_rounded,
   };
 
   @override

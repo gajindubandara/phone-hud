@@ -10,6 +10,7 @@ import '../layout/size_class.dart';
 import 'common.dart';
 import 'gaming.dart';
 import 'now_playing.dart';
+import 'voice.dart';
 
 class ClockWidget extends StatefulWidget {
   const ClockWidget(this.cell, {super.key});
@@ -71,8 +72,12 @@ class _ClockWidgetState extends State<ClockWidget> {
                 Expanded(child: _clock(c, true)),
                 const SizedBox(height: 10),
                 SizedBox(
-                  height: box.maxHeight * (view == HomeView.game ? (landscape ? 0.58 : 0.6) : (landscape ? 0.5 : 0.48)),
-                  child: view == HomeView.game ? const GamingCard() : const NowPlayingCard(),
+                  height: box.maxHeight * (view == HomeView.music ? (landscape ? 0.5 : 0.48) : (landscape ? 0.58 : 0.6)),
+                  child: switch (view) {
+                    HomeView.game => const GamingCard(),
+                    HomeView.voice => const VoiceCard(),
+                    _ => const NowPlayingCard(),
+                  },
                 ),
               ],
             );

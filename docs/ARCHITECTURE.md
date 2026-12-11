@@ -166,6 +166,7 @@ hud/
 │   │   │   ├── pdh.py               Windows performance counter query
 │   │   │   ├── media.py             now playing + controls (winrt)
 │   │   │   ├── volume.py            master volume (pycaw)
+│   │   │   ├── discord.py           Discord voice through Discord's local RPC pipe
 │   │   │   ├── game.py              the game in front, if any (ctypes, Game Bar's list)
 │   │   │   ├── rtss.py              FPS from RivaTuner's shared memory (read-only)
 │   │   │   └── capabilities.py      drives, sensors, GPU kind, battery (for the editor)
@@ -194,6 +195,7 @@ hud/
 │   │   │                            Clock / Now Playing), phone_status.dart (the phone's battery), dark_off.dart (screen
 │   │   │                            off in the dark: the countdown)
 │   │   ├── widgets/gaming.dart      Home's Gaming panel (the Resources cards)
+│   │   ├── widgets/voice.dart       Home's Discord voice panel
 │   │   ├── widgets/                 common.dart (look: colours, glass card, pills, charts), registry.dart, clock,
 │   │   │                            now_playing, switcher, weather_tile, music, process_list, resources (CPU,
 │   │   │                            Memory, GPU, Temperatures, Disks, Network, Battery)

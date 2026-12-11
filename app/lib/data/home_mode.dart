@@ -1,7 +1,8 @@
-// Home's clock: Full Clock, Now Playing or Gaming (the top bar's toggle). With "automatic" on (this phone's choice,
-// the default), Home moves to Gaming while a game is in front on the computer, else to Now Playing while music
-// plays, and back to the full clock after: right away when the game ends, 2 minutes after the music stops (a short
-// pause doesn't make the screen jump). A tap on the toggle wins until a game or the music next starts or stops.
+// Home's clock: Full Clock, Now Playing, Gaming or Voice (the top bar's toggle). With "automatic" on (this phone's
+// choice, the default), Home moves to Gaming while a game is in front on the computer, else to Voice while you are
+// in a Discord voice channel, else to Now Playing while music plays, and back to the full clock after: right away
+// when the game ends, a minute after leaving the channel (time to tap Reconnect), 2 minutes after the music stops
+// (a short pause doesn't make the screen jump). A tap on the toggle wins until one of them next starts or stops.
 
 import 'dart:async';
 
@@ -10,22 +11,26 @@ import 'package:material_ui/material_ui.dart';
 import '../connection/link.dart';
 import 'topics.dart';
 
-enum HomeView { clock, music, game }
+enum HomeView { clock, music, game, voice }
 
 class HomeMode extends ChangeNotifier {
   static const _keep = Duration(minutes: 2);
+  static const _keepVoice = Duration(minutes: 1);
 
   Link? _link;
-  TopicData? _media, _game;
+  TopicData? _media, _game, _voiceTopic;
   bool _playing = false; // playing now, or paused less than [_keep] ago
   bool _gaming = false;
-  Timer? _hide;
+  bool _voice = false; // in a voice channel, or left it less than [_keepVoice] ago
+  bool _inVoice = false;
+  Timer? _hide, _hideVoice;
   HomeView? _override; // the user's tap, until a game or the music starts or stops
 
   void attach(Topics topics, Link? link) {
     _link = link;
     _media = topics['media']..addListener(_update);
     _game = topics['game']..addListener(_update);
+    _voiceTopic = topics['discord']..addListener(_update);
     _update();
   }
 
@@ -42,6 +47,8 @@ class HomeMode extends ChangeNotifier {
       ? HomeView.clock
       : _gaming
       ? HomeView.game
+      : _voice
+      ? HomeView.voice
       : _playing
       ? HomeView.music
       : HomeView.clock;
@@ -69,7 +76,12 @@ class HomeMode extends ChangeNotifier {
   }
 
   /// The views the toggle offers now (the full clock, and what is going on).
-  List<HomeView> get choices => [HomeView.clock, if (_gaming) HomeView.game, if (_playing) HomeView.music];
+  List<HomeView> get choices => [
+    HomeView.clock,
+    if (_gaming) HomeView.game,
+    if (_voice) HomeView.voice,
+    if (_playing) HomeView.music,
+  ];
 
   /// A tap on the toggle.
   void set(HomeView v) {
@@ -84,6 +96,27 @@ class HomeMode extends ChangeNotifier {
       _gaming = gaming;
       _override = null; // a game started or ended: back to automatic
       notifyListeners();
+    }
+    final d = _voiceTopic!;
+    final inVoice = d.has && d.value['state'] == 'voice';
+    if (inVoice != _inVoice) {
+      _inVoice = inVoice;
+      _hideVoice?.cancel();
+      _hideVoice = null;
+      if (inVoice) {
+        _setVoice(true);
+      } else if (d.value['rejoin'] == true) {
+        _hideVoice = Timer(_keepVoice, () {
+          _hideVoice = null;
+          _setVoice(false);
+        });
+      } else {
+        _setVoice(false);
+      }
+    } else if (!d.has && _voice) {
+      _hideVoice?.cancel();
+      _hideVoice = null;
+      _setVoice(false); // the computer went away
     }
     final t = _media!;
     final m = t.value;
@@ -103,6 +136,13 @@ class HomeMode extends ChangeNotifier {
         _setPlaying(false);
       });
     }
+  }
+
+  void _setVoice(bool on) {
+    if (on == _voice) return;
+    _voice = on;
+    _override = null;
+    notifyListeners();
   }
 
   void _setPlaying(bool playing) {

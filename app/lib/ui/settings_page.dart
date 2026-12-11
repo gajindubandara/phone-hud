@@ -293,7 +293,7 @@ class _SettingsPageState extends State<SettingsPage> {
         onChanged: link.setRotation,
       ),
       const SizedBox(height: 12),
-      const _Caption('Now Playing and Gaming'),
+      const _Caption('Now Playing, Gaming and Voice'),
       ListenableBuilder(
         listenable: homeMode,
         builder: (context, _) => Segmented<bool>(
@@ -305,8 +305,8 @@ class _SettingsPageState extends State<SettingsPage> {
       ),
       const SizedBox(height: 6),
       const Text(
-        'Home switches to Gaming while a game is in front on the computer, to the big player while music plays, and '
-        'back to the full clock after.',
+        'Home switches to Gaming while a game is in front on the computer, to Voice while you are in a Discord '
+        'voice channel, to the big player while music plays, and back to the full clock after.',
         style: TextStyle(color: dimText, fontSize: 11),
       ),
     ],

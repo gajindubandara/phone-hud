@@ -97,6 +97,12 @@ while that machine is off; the change reaches it through the phone ([CONNECTION.
   driver or LibreHardwareMonitor, AGENT §2.2; tall side by side in landscape, one-row stacked in portrait). The top bar's toggle offers Full Clock, Gaming and (with music) Now Playing; a game wins
   over music; Home goes back to the clock as soon as the game ends. The same "By itself / Only when I tap" setting
   as Now Playing. The resource topics run only while Gaming is on screen.
+- **Voice** (2026-12-11, 0.9.1, the user's mockup): while you are in a Discord voice channel on the computer
+  (AGENT §2.8), Home's lower part shows a bar with the server, `#channel` and "Voice Connected • 18 ms", a card per
+  person (their Discord picture, or initials in a coloured circle until it loads or when they have none, a green ring and border while they talk, a red ✕ when muted, Speaking /
+  Muted / Deafened badges; you first, as "(You)"), and Mute / Deafen / Disconnect (Unmute / Undeafen when on;
+  Disconnect needs a second tap within 3 s). After leaving, "Disconnected from #channel" and **Reconnect** stay for
+  a minute. Order when several are on: a game, then voice, then music; the toggle offers each.
 - **Screen off in the dark** (2026-12-11; `shared.phone.darkOff`: `enabled`, `minutes` 1–60, default 5, `darkLux`
   1–200, default 3): while HUD is on screen, a reading below `darkLux` starts a countdown, shown small under
   the settings button; a touch starts it again; 3 s of light ends it. At zero the screen turns off (Android's

@@ -113,6 +113,10 @@ aside { padding: 10px 14px 14px; overflow: auto; background: var(--glass); borde
 #pr-phones li { display: flex; align-items: center; gap: 8px; }
 #pr-phones li > span:first-child { white-space: nowrap; }
 p.ok { color: var(--emerald); }
+p.error { color: var(--warn); }
+#dlg-discord .row label { min-width: 7.5em; }
+#dlg-discord .row input { flex: 1; }
+#dlg-discord ol { padding-left: 1.3em; line-height: 1.6; }
 
 /* The mockup's segmented toggle: the chosen segment white. */
 .seg { display: inline-flex; padding: 2px; gap: 2px; background: var(--glass); border: 1px solid var(--line);

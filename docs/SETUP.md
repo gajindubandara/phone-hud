@@ -18,6 +18,7 @@
 | Flutter SDK (stable) | ✅ 3.50.2 at `C:\src\flutter` | Not on winget: `git clone https://github.com/flutter/flutter.git -b stable C:\src\flutter`, add `C:\src\flutter\bin` to the user `PATH`, then `flutter doctor` |
 | LibreHardwareMonitor | optional | For CPU temperatures (AGENT §2.2) |
 | MSI Afterburner (with RivaTuner Statistics Server) | optional | For the frame rate (FPS) on Home's Gaming panel (AGENT §2.6). RTSS must be running; no HUD setting |
+| Your own Discord application | optional | For Discord voice on Home (§4.1) |
 | VS Code extensions: Python, Flutter, Dart | optional | — |
 
 ### 1.2 Python packages (`agent/requirements.txt`)
@@ -67,6 +68,7 @@ fails above the 18 MB ceiling; `-Install` puts it on the phone). `app/android/gr
 | One admin prompt during install | To add the firewall rules |
 | LibreHardwareMonitor (optional) | CPU and other temperatures |
 | MSI Afterburner / RTSS (optional) | FPS while gaming |
+| Discord app + your own Discord application (optional) | Discord voice on Home (§4.1) |
 | Python, libraries, adb | **Not needed**: all inside the `HUD` folder |
 
 ### 1.6 Phone (Huawei Y6 Prime 2018)
@@ -132,6 +134,17 @@ HUD-<version>.zip
 
 **Update:** run the new zip's `install-agent.ps1` (no admin prompt when the firewall rules are already there). Settings, layout and paired phones live in `%APPDATA%\HUD` and are
 kept. **Remove:** `uninstall-agent.ps1` (asks whether to delete `%APPDATA%\HUD` too).
+
+### 4.1 Discord voice (optional, once per computer)
+
+1. Open `discord.com/developers/applications` (signed in to your Discord account), **New Application**, name it
+   `HUD`.
+2. Its **OAuth2** page: under Redirects add `http://127.0.0.1`, save. Copy the **Client ID**; **Reset Secret** and
+   copy the **Client Secret**.
+3. Editor › **Discord**: paste both, **Connect**, then **Authorize** in the window the Discord app shows.
+
+The same application can be used on both computers (Connect on each). Only you (the application's owner) can use
+it; Discord allows up to 50 testers added on the application's page.
 
 ## 5. The phone app
 

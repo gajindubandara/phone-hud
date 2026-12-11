@@ -19,6 +19,7 @@ Wi-Fi. This document is the source of truth; [CONNECTION.md](CONNECTION.md) and 
 | A bad or huge request | Crash or slow the agent | Size limits, strict validation, rate limits (§6) |
 | A mistake on the phone | End an important process | Protected names, pid + name check, confirmation (§7) |
 | A poisoned download | A tampered library inside `HUD.exe` | Pinned versions with hashes, `pip-audit` before each release (§8) |
+| Someone after your Discord account | Read the Discord app secret or tokens from HUD | Never sent to the phone or shown in the editor; sealed with DPAPI for your Windows user; only voice scopes (§6) |
 
 **Not protected against:** malware already running on the computer as you (it can do what you can do anyway), and
 someone with your unlocked computer.
@@ -106,6 +107,26 @@ Limits: 5 wrong codes → pairing locked for 1 minute and the code is replaced; 
   never started or opened.
 - FPS (0.9.0): HUD opens RivaTuner's shared memory (`RTSSSharedMemoryV2`) **read-only** and bounds every read by
   the block's size; it never writes to it or to the game.
+- **Discord voice** (0.9.1, reviewed 2026-12-11; AGENT §2.8):
+  - The app is the user's own Discord application; HUD asks only for `rpc`, `rpc.voice.read` and
+    `rpc.voice.write` (no messages, no friends, no guild lists). Discord shows its own Authorize window; nothing is
+    granted without the user's click there.
+  - The Client Secret and the tokens live only in `%APPDATA%\HUD\discord.bin`, sealed with DPAPI for the current
+    Windows user (another user, or the file copied to another computer, can't open it). They never appear in logs,
+    in the editor's answers (`hasSecret` only; the secret box is write-only) or on the phone. *Remove* deletes them.
+  - The editor's Discord routes need the editor token like every editor change (§5); the id must be 15–22 digits,
+    the secret 16–128 of `A–Z a–z 0–9 - _`.
+  - Outbound: `https://discord.com/api/oauth2/token` at Connect and when the token is refreshed, and
+    `https://cdn.discordapp.com/avatars/…` for the profile pictures of people in the call (the user's wish,
+    2026-12-11): only ids and hashes that Discord itself listed for the current call (checked by pattern too), PNG
+    only, 256 KB at most, so the phone can't make the agent fetch anything else. Certificates are checked against
+    Windows' store; no key or token is sent to the picture server.
+  - The phone gets names and states only (shown as text) and can mute, deafen, leave and rejoin the last channel,
+    the same trust as the media keys. It cannot pick another channel or send anything to Discord.
+  - What comes from the pipe is bounded: frames over 1 MB drop the connection, at most 25 people, names cut to 32
+    characters, unknown fields ignored. A program that fakes Discord's pipe is malware already running as the user
+    (out of scope, §1); it would still never get the secret or tokens except the access token, which
+    `AUTHENTICATE` sends to whatever holds the pipe, as every Discord RPC client does.
 - No endpoint runs commands or opens files from a path the phone sends. (Shortcut buttons, in the backlog, will need
   an allow-list set in the editor, never commands typed on the phone.)
 

@@ -108,6 +108,14 @@ class GamesBody(BaseModel):
     games: list[Annotated[str, StringConstraints(pattern=r"^[^\\/:*?\"<>|]{1,80}\.exe$")]] = Field(max_length=100)
 
 
+class DiscordBody(BaseModel):
+    """The user's own Discord application (providers/discord.py). The secret may be left out to keep the saved one."""
+
+    model_config = ConfigDict(extra="forbid")
+    clientId: Annotated[str, StringConstraints(pattern=r"^\d{15,22}$")]
+    clientSecret: Annotated[str, StringConstraints(pattern=r"^[A-Za-z0-9_\-]{16,128}$")] | None = None
+
+
 def _static_files() -> dict[str, tuple[bytes, str]]:
     """The editor's files (not index.html), read once: a few hundred KB, served from memory, no thread per file."""
     out = {}
@@ -205,6 +213,64 @@ def create_editor_app(phone_app, port: int = EDITOR_PORT, token: str | None = No
     def hub_game() -> dict:
         return state.hub.last("game")
 
+    connecting = False
+
+    def discord_state(creds: dict) -> dict:
+        from .providers import discord
+
+        return {"clientId": creds.get("clientId", ""), "hasSecret": bool(creds.get("secret")),
+                "user": creds.get("user", "") if creds.get("access") else "", "redirect": discord.REDIRECT,
+                "status": discord.status(), "connecting": connecting}
+
+    async def discord_get(request: Request) -> Response:
+        from .providers import discord
+
+        return JSONResponse(discord_state(await pool.run(discord.load_creds)))
+
+    async def discord_put(request: Request) -> Response:
+        from .providers import discord
+
+        body: DiscordBody = await parse_body(request, DiscordBody)
+        creds = await pool.run(discord.load_creds)
+        if creds.get("clientId") != body.clientId:
+            creds = {"clientId": body.clientId}  # another application: its tokens don't fit
+        if body.clientSecret:
+            creds["secret"] = body.clientSecret
+        await pool.run(discord.save_creds, creds)
+        log.info("discord application saved")
+        return JSONResponse(discord_state(creds))
+
+    async def discord_connect(request: Request) -> Response:
+        """Ask Discord (a pop-up in the Discord app); waits up to 2 minutes for the answer."""
+        import asyncio
+
+        from .providers import discord
+
+        nonlocal connecting
+        creds = await pool.run(discord.load_creds)
+        if not creds.get("clientId") or not creds.get("secret"):
+            raise HTTPException(409, "enter the application id and secret first")
+        if connecting:
+            raise HTTPException(409, "already asking Discord")
+        connecting = True
+        try:  # its own thread: the 2 pool threads are for quick calls
+            await asyncio.to_thread(discord.authorize, creds["clientId"], creds["secret"])
+        except discord.DiscordError as e:
+            raise HTTPException(409, str(e)) from None
+        finally:
+            connecting = False
+        log.info("discord connected in the editor")
+        discord.kick()
+        return JSONResponse(discord_state(await pool.run(discord.load_creds)))
+
+    async def discord_forget(request: Request) -> Response:
+        from .providers import discord
+
+        await pool.run(discord.forget_creds)
+        discord.kick()
+        log.info("discord set-up removed")
+        return JSONResponse(discord_state({}))
+
     async def phones(request: Request) -> Response:
         return JSONResponse({"phones": auth.list()})
 
@@ -298,6 +364,10 @@ def create_editor_app(phone_app, port: int = EDITOR_PORT, token: str | None = No
         Route("/api/editor/pairing/close", pairing_close, methods=["POST"]),
         Route("/api/editor/games", games),
         Route("/api/editor/games", save_games, methods=["PUT"]),
+        Route("/api/editor/discord", discord_get),
+        Route("/api/editor/discord", discord_put, methods=["PUT"]),
+        Route("/api/editor/discord", discord_forget, methods=["DELETE"]),
+        Route("/api/editor/discord/connect", discord_connect, methods=["POST"]),
         Route("/api/editor/phones", phones),
         Route("/api/editor/phones/{id}", remove_phone, methods=["DELETE"]),
     ]
