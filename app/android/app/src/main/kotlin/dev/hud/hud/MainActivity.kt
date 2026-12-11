@@ -1,12 +1,18 @@
 package dev.hud.hud
 
+import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.hardware.Sensor
+import android.hardware.SensorEvent
+import android.hardware.SensorEventListener
+import android.hardware.SensorManager
 import android.os.BatteryManager
 import android.net.wifi.WifiManager
 import android.os.Build
 import android.os.Bundle
+import android.os.SystemClock
 import android.provider.Settings
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
@@ -25,24 +31,114 @@ import javax.crypto.spec.GCMParameterSpec
 // A few small things done here instead of with plugins (smaller APK, less code loaded at start):
 // keep the screen on, the app's private folder, night-dim brightness, the paired computers' keys sealed with a
 // key from Android's Keystore (SECURITY §3, §10), the Wi-Fi multicast lock for discovery, and the device name.
-class MainActivity : FlutterActivity() {
+class MainActivity : FlutterActivity(), SensorEventListener {
     private var multicastLock: WifiManager.MulticastLock? = null
+    private var channel: MethodChannel? = null
+    private var luxWanted = false // Dart wants light readings (screen-off in the dark is on)
+    private var luxOn = false
+    private var lastLux = -1f
+    private var lastLuxAt = 0L
+
+    // Over the lock screen only right after a light wake: cleared whenever the screen goes off, so a screen turned
+    // on by hand shows the lock screen. (Not in onStop: this Huawei reports the stop late, after the wake-up.)
+    private val screenOff = object : BroadcastReceiver() {
+        override fun onReceive(c: Context, i: Intent) = overLockScreen(false)
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         // Only while this window is visible; Android drops it when HUD leaves the screen.
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        registerReceiver(screenOff, IntentFilter(Intent.ACTION_SCREEN_OFF))
+        lightWake(intent)
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        lightWake(intent)
+    }
+
+    override fun onResume() {
+        super.onResume()
+        DarkOff.stop(this) // on screen again, by light or by hand
+        listenLux(luxWanted)
+    }
+
+    override fun onPause() {
+        listenLux(false)
+        super.onPause()
     }
 
     override fun onDestroy() {
+        unregisterReceiver(screenOff)
         multicast(false)
         super.onDestroy()
     }
 
+    /** Woken by the light (DarkOff): show HUD over the lock screen and turn the screen on. */
+    private fun lightWake(i: Intent?) {
+        if (i?.getBooleanExtra(DarkOff.EXTRA_WAKE, false) != true) return
+        overLockScreen(true)
+        channel?.invokeMethod("lightWake", null) // Dart goes back to Home (the clock)
+    }
+
+    @Suppress("DEPRECATION")
+    private fun overLockScreen(on: Boolean) {
+        if (Build.VERSION.SDK_INT >= 27) {
+            setShowWhenLocked(on)
+            setTurnScreenOn(on)
+        } else {
+            val f = WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED or WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON
+            if (on) window.addFlags(f) else window.clearFlags(f)
+        }
+    }
+
+    /** The light sensor while HUD is on screen, for the countdown: changes of at least 1 lux and 10 %, at most
+     *  one a second, sent to Dart. */
+    private fun listenLux(on: Boolean) {
+        if (on == luxOn) return
+        val sm = getSystemService(Context.SENSOR_SERVICE) as SensorManager
+        val s = sm.getDefaultSensor(Sensor.TYPE_LIGHT) ?: return
+        luxOn = on
+        if (on) {
+            lastLux = -1f
+            sm.registerListener(this, s, SensorManager.SENSOR_DELAY_NORMAL)
+        } else {
+            sm.unregisterListener(this)
+        }
+    }
+
+    override fun onSensorChanged(e: SensorEvent) {
+        val v = e.values[0]
+        val now = SystemClock.elapsedRealtime()
+        val delta = kotlin.math.abs(v - lastLux)
+        if (lastLux >= 0 && (delta < 1f || delta < lastLux * 0.1f) && now - lastLuxAt < 30_000) return
+        if (now - lastLuxAt < 1_000 && lastLux >= 0) return
+        lastLux = v
+        lastLuxAt = now
+        channel?.invokeMethod("lux", v.toDouble())
+    }
+
+    override fun onAccuracyChanged(s: Sensor?, a: Int) {}
+
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
-        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "hud/platform").setMethodCallHandler { call, result ->
+        val ch = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "hud/platform")
+        channel = ch
+        ch.setMethodCallHandler { call, result ->
             when (call.method) {
+                // Screen off in the dark (DarkOff.kt).
+                "lightListen" -> {
+                    luxWanted = call.arguments == true
+                    listenLux(luxWanted)
+                    result.success(getSystemService(SensorManager::class.java)?.getDefaultSensor(Sensor.TYPE_LIGHT) != null)
+                }
+                "darkOffAllowed" -> result.success(DarkOff.adminActive(this))
+                "darkOffAsk" -> {
+                    startActivity(DarkOff.adminRequest(this))
+                    result.success(null)
+                }
+                "screenOff" -> result.success(DarkOff.sleep(this, ((call.arguments as? Double) ?: 15.0).toFloat()))
                 "filesDir" -> result.success(filesDir.absolutePath)
                 // The phone's battery for the top bar: Android's last battery broadcast (no receiver kept).
                 "battery" -> {

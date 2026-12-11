@@ -27,3 +27,24 @@ Future<(int, bool)> battery() async {
   final m = await _channel.invokeMapMethod<String, Object?>('battery');
   return ((m?['percent'] as int?) ?? -1, m?['charging'] == true);
 }
+
+// Screen off in the dark (DarkOff.kt, data/dark_off.dart).
+
+/// Light readings (lux) while HUD is on screen, given to [onLux]; true if the phone has a light sensor.
+Future<bool> lightListen(bool on) async => (await _channel.invokeMethod<bool>('lightListen', on)) ?? false;
+
+/// The one-time "lock the screen" permission (Android's device admin).
+Future<bool> darkOffAllowed() async => (await _channel.invokeMethod<bool>('darkOffAllowed')) ?? false;
+Future<void> darkOffAsk() => _channel.invokeMethod<void>('darkOffAsk');
+
+/// Watch the light (the screen comes on again above [level] lux), then turn the screen off; false without the
+/// permission.
+Future<bool> screenOff(double level) async => (await _channel.invokeMethod<bool>('screenOff', level)) ?? false;
+
+/// Calls from the Android side: light readings, and the screen woken by the light.
+void onLux(void Function(double lux) f, {required void Function() woke}) {
+  _channel.setMethodCallHandler((call) async {
+    if (call.method == 'lux') f((call.arguments as num).toDouble());
+    if (call.method == 'lightWake') woke();
+  });
+}

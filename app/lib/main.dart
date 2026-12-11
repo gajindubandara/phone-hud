@@ -8,6 +8,7 @@ import 'prefs.dart';
 
 import 'connection/link.dart';
 import 'connection/secrets.dart';
+import 'data/dark_off.dart';
 import 'data/home_mode.dart';
 import 'data/phone_status.dart';
 import 'data/topics.dart';
@@ -28,6 +29,7 @@ Future<void> main() async {
   final topics = Topics();
   final link = Link(prefs, layout, topics, paired);
   homeMode.attach(topics, link);
+  darkOff.attach(layout);
   startFrameStats();
   runApp(HudApp(link: link, topics: topics, layout: layout, weather: weather, registry: registry));
 }
@@ -95,6 +97,7 @@ class _HudAppState extends State<HudApp> with WidgetsBindingObserver {
     widget.link.resume();
     widget.weather.resume();
     phoneStatus.resume();
+    darkOff.resume();
     _checkDim();
     _dimTimer?.cancel();
     _dimTimer = Timer.periodic(const Duration(minutes: 1), (_) => _checkDim());
@@ -104,6 +107,7 @@ class _HudAppState extends State<HudApp> with WidgetsBindingObserver {
     widget.link.pause();
     widget.weather.pause();
     phoneStatus.pause();
+    darkOff.pause();
     _dimTimer?.cancel();
   }
 

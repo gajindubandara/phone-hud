@@ -147,8 +147,15 @@ Limits: 5 wrong codes → pairing locked for 1 minute and the code is replaced; 
 
 ## 10. Phone app
 
-- Permissions: `INTERNET`, `ACCESS_NETWORK_STATE`, `CHANGE_WIFI_MULTICAST_STATE`. Nothing else (the top bar's battery
-  level comes from Android's battery broadcast, which needs no permission; 2026-12-11).
+- Permissions: `INTERNET`, `ACCESS_NETWORK_STATE`, `CHANGE_WIFI_MULTICAST_STATE`, and `WAKE_LOCK` (2026-12-11: to
+  turn the screen on when the light comes back). Nothing else (the top bar's battery level comes from Android's
+  battery broadcast, which needs no permission; 2026-12-11).
+- **Screen off in the dark** (2026-12-11): HUD asks to be a device admin with **one** power, "lock the screen"
+  (`res/xml/device_admin.xml`, `force-lock`), granted by the user in Android's own dialog and removable in the
+  phone's security settings. After a light wake-up HUD shows **over the lock screen** (like an alarm clock) until it
+  leaves the screen; a screen turned on by hand shows the lock screen as always. So while HUD is shown after a
+  light wake-up, someone at the desk can use HUD's controls (music, ending processes) without unlocking: the same as
+  the phone's normal state (HUD keeps the screen on and unlocked). The light-check receiver is not exported.
 - Keys and fingerprints sealed with an Android Keystore key (`MainActivity.kt`); layout and weather caches in the
   app's private folder.
 - `android:allowBackup="false"`, so keys don't go to cloud backups.

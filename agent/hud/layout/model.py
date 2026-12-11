@@ -82,6 +82,13 @@ class NightDim(_Strict):
     model_config = ConfigDict(extra="forbid", populate_by_name=True)
 
 
+class DarkOff(_Strict):
+    """Screen off after `minutes` in the dark, on again when the light comes back (SCREENS-AND-WIDGETS §5)."""
+    enabled: bool = False
+    minutes: int = Field(5, ge=1, le=60)
+    darkLux: int = Field(3, ge=1, le=200)  # below this the room is dark; above it the screen comes on again
+
+
 class PhoneOptions(_Strict):
     rotation: Literal["auto", "portrait", "landscape"] = "auto"
     homeAfterSeconds: int = Field(0, ge=0, le=3600)  # 0: off
@@ -89,6 +96,7 @@ class PhoneOptions(_Strict):
     # The mockup's colour sets: the two background glows and the accent (SCREENS-AND-WIDGETS §5). Set in the
     # editor or on the phone; it travels with the shared section.
     theme: Literal["aurora", "sunset", "ocean"] = "aurora"
+    darkOff: DarkOff = Field(default_factory=DarkOff)
 
 
 class SensorInfo(_Strict):

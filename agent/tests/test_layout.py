@@ -216,6 +216,16 @@ def test_theme_set_on_the_phone_travels_and_bad_themes_are_refused(tmp_path):
     assert s.doc["shared"]["phone"]["theme"] == "sunset"
 
 
+def test_dark_off_defaults_and_limits():
+    doc = dump(defaults.layout(REG, ME, "Laptop", Capabilities()))
+    assert doc["shared"]["phone"]["darkOff"] == {"enabled": False, "minutes": 5, "darkLux": 3}
+    for bad in ({"minutes": 0}, {"minutes": 61}, {"darkLux": 0}, {"darkLux": 201}, {"evil": 1}):
+        d = copy.deepcopy(doc)
+        d["shared"]["phone"]["darkOff"].update(bad)
+        with pytest.raises(Exception):
+            Layout.model_validate(d)
+
+
 def test_agent_answers_with_its_newer_section(tmp_path):
     s = fresh(tmp_path)
     shared = copy.deepcopy(s.doc["shared"])

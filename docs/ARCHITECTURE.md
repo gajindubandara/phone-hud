@@ -119,10 +119,11 @@ thread with its own asyncio loop; providers, discovery and USB watching are task
 | Layout document and caches | JSON files in the app's folder (path from `MainActivity.kt`) |
 | Keep the screen on | `FLAG_KEEP_SCREEN_ON` in `MainActivity.kt` |
 | Night dim | the window's brightness, set in `MainActivity.kt` |
+| Screen off in the dark | the light sensor and a device-admin screen lock, in `DarkOff.kt`; countdown in `data/dark_off.dart` |
 | Line charts, core bars | built-in `CustomPainter` (`widgets/common.dart`) |
 | State | built-in `ChangeNotifier`, one per topic |
 
-The only native code is `MainActivity.kt`: it keeps the screen on, gives Dart the app's folder (channel
+The only native code is `MainActivity.kt` (and `DarkOff.kt` for screen off in the dark): it keeps the screen on, gives Dart the app's folder (channel
 `hud/platform`), and later takes a `WifiManager.MulticastLock`
 ([CONNECTION.md §2](CONNECTION.md#2-finding-computers-on-wi-fi)). Phase 4 replaced `shared_preferences`,
 `path_provider` and `wakelock_plus` with these few lines: together they added 0.7 MB to the APK (a JNI library, Android
@@ -188,7 +189,8 @@ hud/
 │   │   ├── layout/                  layout_store.dart (cache, merge, shared + machine screens), layout_sync.dart,
 │   │   │                            widget_registry.dart, size_class.dart
 │   │   ├── data/                    topics.dart (patches, 60-point histories), weather.dart, home_mode.dart (Full
-│   │   │                            Clock / Now Playing), phone_status.dart (the phone's battery)
+│   │   │                            Clock / Now Playing), phone_status.dart (the phone's battery), dark_off.dart (screen
+│   │   │                            off in the dark: the countdown)
 │   │   ├── widgets/                 common.dart (look: colours, glass card, pills, charts), registry.dart, clock,
 │   │   │                            now_playing, switcher, weather_tile, music, process_list, resources (CPU,
 │   │   │                            Memory, GPU, Temperatures, Disks, Network, Battery)
@@ -197,6 +199,7 @@ hud/
 │   ├── assets/fonts/                Inter and JetBrains Mono, subset (SIL OFL, licences next to them)
 │   ├── test/                        layout_test.dart (merge rules as the agent, size classes, patches)
 │   └── android/app/src/main/kotlin/.../MainActivity.kt   keep screen on, app folder, MulticastLock, sealed keys
+│       └── DarkOff.kt               screen off in the dark: device-admin lock, light checks while off, wake-up
 └── scripts/
     ├── setup-dev.ps1                laptop: .venv + pip install
     ├── build-agent.ps1              HUD.exe + bundled adb → dist/HUD-<version>.zip

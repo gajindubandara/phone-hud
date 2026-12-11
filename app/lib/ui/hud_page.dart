@@ -6,6 +6,7 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 
 import '../connection/link.dart';
+import '../data/dark_off.dart';
 import '../data/topics.dart';
 import '../layout/layout_sync.dart';
 import '../widgets/common.dart';
@@ -28,7 +29,21 @@ class _HudPageState extends State<HudPage> {
   Timer? _homeTimer;
 
   @override
+  void initState() {
+    super.initState();
+    darkOff.lightWakes.addListener(_wokeByLight);
+  }
+
+  /// Woken by the light (screen off in the dark): back to Home, the clock, from wherever HUD was left.
+  void _wokeByLight() {
+    if (!mounted) return;
+    Navigator.of(context).popUntil((r) => r.isFirst);
+    if (_pages.hasClients && (_pages.page ?? 0) != 0) _pages.jumpToPage(0);
+  }
+
+  @override
   void dispose() {
+    darkOff.lightWakes.removeListener(_wokeByLight);
     _dotsTimer?.cancel();
     _homeTimer?.cancel();
     _pages.dispose();
@@ -45,6 +60,7 @@ class _HudPageState extends State<HudPage> {
 
   /// Back to the first screen after the layout's "home after" time without touches (0: off).
   void _touched() {
+    darkOff.touched();
     _homeTimer?.cancel();
     final secs = (Hud.of(context).layout.phoneOptions['homeAfterSeconds'] as num?)?.toInt() ?? 0;
     if (secs <= 0) return;

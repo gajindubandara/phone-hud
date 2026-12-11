@@ -48,7 +48,7 @@ is at the 80 MB target; phase 8's budget check looks at it again.
 | Swiping between screens | 60 fps, no dropped frames visible | 45 fps |
 | Widget updates | ≤ 1 per second per widget | — |
 | Cold start to a drawn screen (cached layout) | ≤ 2 s | 3 s |
-| Background work with the screen off | none | none |
+| Background work with the screen off | none, except a light reading every 5 s while "screen off in the dark" has turned the screen off (2026-12-11, the user's feature; 15 s woke too slowly): a system alarm wakes the phone for half a second of sensor readings and it sleeps again; no network, no Flutter. Off the charger Android stretches the alarm (Doze) | that reading |
 
 ### 1.3 Editor
 

@@ -274,6 +274,22 @@ the top bar no longer flashes "connecting" while a computer is off; the clock's 
 seconds are smaller. Fixed: the USB watcher lost step on every phone state change (adb on Windows sends "\r\n" but
 counts one byte) and restarted every time. 108 agent tests, 12 app tests.
 
+## Phase 9: Advanced features (the user's list, 2026-12-11)
+
+- [ ] **Screen off in the dark** (`shared.phone.darkOff`; phone `data/dark_off.dart`, `DarkOff.kt`): after N
+      minutes below a lux level the screen turns off (device-admin lock); a light reading every 5 s while
+      off wakes it when the light is back (twice above the same level, about 5 s apart; 15 s took about 20 s to wake; now about 10 s). A small countdown under the
+      settings button; a touch restarts it. Settings on the phone (with the light now) and in the editor
+  - [x] Built; settings card checked on the Huawei (the sensor reads 3 lux in the evening room)
+  - [x] Permission granted; dark → off → light → on tested in the evening (screen off 20:23:07, a torch read
+        124 lux, back on the clock at 20:23:18; from Settings it returns to Home). The power button still shows the
+        lock screen
+  - [ ] A real night and morning
+- [ ] **Gaming on Home**: the agent notices a game in front (fullscreen, Game Bar's list, own list); Home gets a
+      "Full clock / Gaming" toggle and a resources panel, like Now Playing. Best tested on the desktop
+- [ ] **Discord voice**: channel, people (talking), mute, deafen, disconnect through Discord's local RPC with the
+      user's own Discord application (one-time set-up); same behaviour as Now Playing. Needs a SECURITY review
+
 ## Backlog
 
 - Widgets from SCREENS-AND-WIDGETS §7.2, one at a time

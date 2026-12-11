@@ -3,6 +3,8 @@
     <uses-permission android:name="android.permission.INTERNET"/>
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE"/>
     <uses-permission android:name="android.permission.CHANGE_WIFI_MULTICAST_STATE"/>
+    <!-- Screen off in the dark: wake the screen when the light comes back (DarkOff.kt). -->
+    <uses-permission android:name="android.permission.WAKE_LOCK"/>
     <application
         android:label="HUD"
         android:allowBackup="false"
@@ -31,6 +33,18 @@
                 <category android:name="android.intent.category.LAUNCHER"/>
             </intent-filter>
         </activity>
+        <!-- Screen off in the dark (DarkOff.kt): "lock the screen" only, granted by the user in the phone's
+             settings; and the alarm that reads the light while the screen is off. Neither is open to other apps. -->
+        <receiver
+            android:name=".HudAdmin"
+            android:exported="true"
+            android:permission="android.permission.BIND_DEVICE_ADMIN">
+            <meta-data android:name="android.app.device_admin" android:resource="@xml/device_admin"/>
+            <intent-filter>
+                <action android:name="android.app.action.DEVICE_ADMIN_ENABLED"/>
+            </intent-filter>
+        </receiver>
+        <receiver android:name=".LightCheck" android:exported="false"/>
         <!-- Don't delete the meta-data below.
              This is used by the Flutter tool to generate GeneratedPluginRegistrant.java -->
         <meta-data

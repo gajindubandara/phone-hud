@@ -5,8 +5,10 @@ import 'package:material_ui/material_ui.dart';
 
 import '../connection/link.dart';
 import '../connection/secrets.dart';
+import '../data/dark_off.dart';
 import '../data/home_mode.dart';
 import '../data/topics.dart';
+import '../platform.dart';
 import '../widgets/common.dart';
 import 'pair_page.dart';
 
@@ -31,7 +33,14 @@ class _SettingsPageState extends State<SettingsPage> {
   }
 
   @override
+  void initState() {
+    super.initState();
+    darkOff.settingsOpen = true; // show the light now, to help pick the dark level
+  }
+
+  @override
   void dispose() {
+    darkOff.settingsOpen = false;
     _address.dispose();
     super.dispose();
   }
@@ -56,64 +65,135 @@ class _SettingsPageState extends State<SettingsPage> {
     final hud = Hud.of(context);
     final link = hud.link;
     return Scaffold(
-      body: SafeArea(
-        child: ListenableBuilder(
-          listenable: Listenable.merge([link, hud.layout]),
-          builder: (context, _) => LayoutBuilder(
-            builder: (context, box) {
-              final two = box.maxWidth >= 600; // landscape: two columns of cards
-              final left = [_computers(link, hud), _display(link, hud)];
-              final right = [_connection(link, hud), _advancedCard(link)];
-              Widget column(List<Widget> cards) => Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  for (final c in cards) ...[c, const SizedBox(height: 10)],
-                ],
-              );
-              return Column(
-                children: [
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(12, 10, 12, 6),
-                    child: Row(
-                      children: [
-                        Pill(
-                          onTap: () => Navigator.of(context).pop(),
-                          child: const Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [Icon(Icons.arrow_back_rounded, size: 15), SizedBox(width: 6), Text('Back')],
+      body: Listener(
+        onPointerDown: (_) => darkOff.touched(), // using the settings in the dark starts the countdown again
+        child: SafeArea(
+          child: ListenableBuilder(
+            listenable: Listenable.merge([link, hud.layout]),
+            builder: (context, _) => LayoutBuilder(
+              builder: (context, box) {
+                final two = box.maxWidth >= 600; // landscape: two columns of cards
+                final left = [_computers(link, hud), _display(link, hud)];
+                final right = [_connection(link, hud), _darkCard(link, hud), _advancedCard(link)];
+                Widget column(List<Widget> cards) => Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    for (final c in cards) ...[c, const SizedBox(height: 10)],
+                  ],
+                );
+                return Column(
+                  children: [
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(12, 10, 12, 6),
+                      child: Row(
+                        children: [
+                          Pill(
+                            onTap: () => Navigator.of(context).pop(),
+                            child: const Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [Icon(Icons.arrow_back_rounded, size: 15), SizedBox(width: 6), Text('Back')],
+                            ),
                           ),
-                        ),
-                        const Expanded(
-                          child: Text(
-                            'HUD settings',
-                            textAlign: TextAlign.center,
-                            style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: Color(0xBFFFFFFF)),
+                          const Expanded(
+                            child: Text(
+                              'HUD settings',
+                              textAlign: TextAlign.center,
+                              style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: Color(0xBFFFFFFF)),
+                            ),
                           ),
-                        ),
-                        const SizedBox(width: 70),
-                      ],
+                          const SizedBox(width: 70),
+                        ],
+                      ),
                     ),
-                  ),
-                  Expanded(
-                    child: SingleChildScrollView(
-                      padding: const EdgeInsets.fromLTRB(12, 4, 12, 12),
-                      child: two
-                          ? Row(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Expanded(child: column(left)),
-                                const SizedBox(width: 10),
-                                Expanded(child: column(right)),
-                              ],
-                            )
-                          : column([...left, ...right]),
+                    Expanded(
+                      child: SingleChildScrollView(
+                        padding: const EdgeInsets.fromLTRB(12, 4, 12, 12),
+                        child: two
+                            ? Row(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Expanded(child: column(left)),
+                                  const SizedBox(width: 10),
+                                  Expanded(child: column(right)),
+                                ],
+                              )
+                            : column([...left, ...right]),
+                      ),
                     ),
-                  ),
-                ],
-              );
-            },
+                  ],
+                );
+              },
+            ),
           ),
         ),
+      ),
+    );
+  }
+
+  /// Screen off in the dark (data/dark_off.dart): on/off, after how long, how dark, and the light now.
+  Widget _darkCard(Link link, Hud hud) {
+    final o = Map<String, dynamic>.of((hud.layout.phoneOptions['darkOff'] as Map<String, dynamic>?) ?? const {});
+    final on = o['enabled'] == true;
+    final mins = ((o['minutes'] as num?) ?? 5).toInt(), lux = ((o['darkLux'] as num?) ?? 3).toInt();
+    Future<void> set(String k, Object v) async {
+      final next = {'enabled': on, 'minutes': mins, 'darkLux': lux, k: v};
+      if (await hud.layout.setPhoneOption('darkOff', next)) link.syncLayout();
+    }
+
+    final minChoices = {2, 5, 10, 15, mins}.toList()..sort();
+    final luxChoices = {1, 3, 10, 30, lux}.toList()..sort();
+    return ListenableBuilder(
+      listenable: darkOff,
+      builder: (context, _) => _Card(
+        title: 'Screen off in the dark',
+        trailing: Segmented<bool>(
+          size: 12,
+          items: const [(true, 'On', Colors.white), (false, 'Off', Colors.white)],
+          value: on,
+          onChanged: (v) async {
+            await set('enabled', v);
+            if (v && !darkOff.allowed) await darkOffAsk();
+          },
+        ),
+        children: [
+          if (!darkOff.hasSensor)
+            const Text('This phone has no light sensor.', style: TextStyle(color: warnColor, fontSize: 12))
+          else ...[
+            _info('Light now', darkOff.lux == null ? '…' : '${darkOff.lux!.round()} lux', mono: true),
+            if (darkOff.left != null) _info('Screen off in', countdownText(darkOff.left!), mono: true),
+            const SizedBox(height: 8),
+            const _Caption('After darkness of'),
+            Segmented<int>(
+              size: 12,
+              items: [for (final m in minChoices) (m, '$m min', Colors.white)],
+              value: mins,
+              onChanged: (v) => set('minutes', v),
+            ),
+            const SizedBox(height: 12),
+            const _Caption('Dark is below'),
+            Segmented<int>(
+              size: 12,
+              items: [for (final l in luxChoices) (l, '$l lux', Colors.white)],
+              value: lux,
+              onChanged: (v) => set('darkLux', v),
+            ),
+            const SizedBox(height: 8),
+            Text(
+              'The screen comes on again above $lux lux. Turn the light off and on and look at "Light now" to pick '
+              'the level.',
+              style: TextStyle(color: dimText, fontSize: 11),
+            ),
+            if (on && !darkOff.allowed) ...[
+              const SizedBox(height: 10),
+              Pill(
+                selected: true,
+                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                onTap: darkOffAsk,
+                child: const Text('Allow HUD to lock the screen', style: TextStyle(fontWeight: FontWeight.w600)),
+              ),
+            ],
+          ],
+        ],
       ),
     );
   }

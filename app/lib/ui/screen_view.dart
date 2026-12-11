@@ -2,6 +2,7 @@
 
 import 'package:material_ui/material_ui.dart';
 
+import '../data/dark_off.dart';
 import '../layout/layout_sync.dart';
 import '../layout/size_class.dart';
 import '../widgets/clock.dart' show parseColor;
@@ -82,10 +83,36 @@ class ScreenView extends StatelessWidget {
               ],
             ),
           ),
+          // The dark countdown, small, under the settings button (or in the corner on screens without a top bar).
+          Positioned(top: topBar ? gap + 30 + 4 : gap, right: gap, child: const _DarkCountdown()),
         ],
       ),
     );
   }
+}
+
+class _DarkCountdown extends StatelessWidget {
+  const _DarkCountdown();
+
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: darkOff,
+    builder: (context, _) {
+      final left = darkOff.left;
+      if (left == null) return const SizedBox.shrink();
+      return Pill(
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Icon(Icons.bedtime_outlined, size: 11, color: dimText),
+            const SizedBox(width: 4),
+            Text(countdownText(left), style: monoStyle.copyWith(fontSize: 11, color: softText)),
+          ],
+        ),
+      );
+    },
+  );
 }
 
 /// Two large soft lights behind the widgets (the theme's colours, top left and bottom right): plain radial gradients,

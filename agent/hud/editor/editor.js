@@ -813,6 +813,10 @@ function openPhone() {
   $('p-to').value = p.nightDim.to;
   $('p-bright').value = p.nightDim.brightness;
   $('p-bright-v').textContent = p.nightDim.brightness;
+  const off = p.darkOff || { enabled: false, minutes: 5, darkLux: 3 };
+  $('p-doff').checked = off.enabled;
+  $('p-doff-min').value = off.minutes;
+  $('p-doff-lux').value = off.darkLux;
   $('dlg-phone').showModal();
 }
 
@@ -829,6 +833,11 @@ function phoneChanged() {
     if (/^\d\d:\d\d$/.test($('p-from').value)) p.nightDim.from = $('p-from').value;
     if (/^\d\d:\d\d$/.test($('p-to').value)) p.nightDim.to = $('p-to').value;
     p.nightDim.brightness = bright;
+    p.darkOff = p.darkOff || { enabled: false, minutes: 5, darkLux: 3 };
+    p.darkOff.enabled = $('p-doff').checked;
+    const mins = Math.round(Number($('p-doff-min').value)), lux = Math.round(Number($('p-doff-lux').value));
+    if (Number.isFinite(mins) && mins >= 1 && mins <= 60) p.darkOff.minutes = mins;
+    if (Number.isFinite(lux) && lux >= 1 && lux <= 200) p.darkOff.darkLux = lux;
   }, { redraw: false });
   applyTheme();
 }
@@ -955,7 +964,7 @@ function wire() {
     $('w-current').textContent = 'No location set.';
   });
   $('open-phone').addEventListener('click', openPhone);
-  for (const id of ['p-theme', 'p-rotation', 'p-home', 'p-dim', 'p-from', 'p-to', 'p-bright']) $(id).addEventListener('change', phoneChanged);
+  for (const id of ['p-theme', 'p-rotation', 'p-home', 'p-dim', 'p-from', 'p-to', 'p-bright', 'p-doff', 'p-doff-min', 'p-doff-lux']) $(id).addEventListener('change', phoneChanged);
   $('p-bright').addEventListener('input', () => { $('p-bright-v').textContent = $('p-bright').value; });
   $('open-diag').addEventListener('click', openDiag);
   $('open-pair').addEventListener('click', () => openPair());

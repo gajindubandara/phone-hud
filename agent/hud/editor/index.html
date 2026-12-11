@@ -87,8 +87,10 @@
     <label class="check"><input id="p-dim" type="checkbox"> Dim at night</label>
     <label>From <input id="p-from" type="time"> to <input id="p-to" type="time"></label>
     <label>Brightness at night <input id="p-bright" type="range" min="0" max="100"> <span id="p-bright-v"></span>%</label>
+    <label class="check"><input id="p-doff" type="checkbox"> Screen off in the dark, on again when the light comes back</label>
+    <label>After <input id="p-doff-min" type="number" min="1" max="60" step="1"> min of darkness; dark is below <input id="p-doff-lux" type="number" min="1" max="200" step="1"> lux, and the screen comes on again above it (the phone's settings show the light now)</label>
   </div>
-  <p class="muted small">A rotation chosen on the phone itself (long press → settings) wins over this one. The theme can be changed on the phone too; the newer choice wins.</p>
+  <p class="muted small">A rotation chosen on the phone itself (long press → settings) wins over this one. The theme and the dark screen-off can be changed on the phone too; the newer choice wins. Screen-off needs a one-time permission on the phone (its settings ask for it).</p>
   <div class="row end"><button type="button" class="close primary">Done</button></div>
 </dialog>
 

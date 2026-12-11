@@ -90,6 +90,14 @@ while that machine is off; the change reaches it through the phone ([CONNECTION.
   progress bar); data keeps its own colours. It is `shared.phone.theme`, set in the editor (*Phone options*) or in
   the phone's settings (*Display*), so it reaches both computers; the newer choice wins (CONNECTION §6). The editor's
   page and phone preview follow it. Tables: `common.dart` `hudThemes` and `editor.js` `THEMES`.
+- **Screen off in the dark** (2026-12-11; `shared.phone.darkOff`: `enabled`, `minutes` 1–60, default 5, `darkLux`
+  1–200, default 3): while HUD is on screen, a reading below `darkLux` starts a countdown, shown small under
+  the settings button; a touch starts it again; 3 s of light ends it. At zero the screen turns off (Android's
+  "lock the screen", a one-time permission). While off, the light is read every 5 s (half a second of readings, the brightest counts: the sensor first repeats
+  its last value); light above `darkLux` (the
+  user's choice: one level for both; a lamp-lit room reads only 1–5 lux on the Huawei, so 1 suits them) twice in a row (about 5 s apart: Android's shortest alarm gap), turns the screen on with HUD over the
+  lock screen, back on Home (the clock) from wherever HUD was left. Set in the phone's settings (which show the
+  light now) or in the editor's *Phone options*.
 - Clock: the colon has room on both sides and uses Inter's raised colon; the seconds are 0.14 of the digits' size.
 - One screen is **home**: the phone returns to it after a set time without touches (optional).
 
@@ -145,6 +153,7 @@ Stored at `%APPDATA%\HUD\layout.json` on each computer and in the phone app's fo
     "weather": { "name": "London", "lat": 51.51, "lon": -0.13, "units": "metric" },
     "phone": {
       "theme": "aurora",
+      "darkOff": { "enabled": false, "minutes": 5, "darkLux": 3 },
       "rotation": "auto",
       "homeAfterSeconds": 120,
       "nightDim": { "from": "23:00", "to": "07:00", "brightness": 10 }
