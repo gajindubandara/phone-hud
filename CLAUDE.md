@@ -17,7 +17,7 @@ data (clock, weather, music, processes, resources) from whichever computer is se
 "update HUD" warning, README, pip-audit, security checklist, night dim/home timeout tested, bench on `HUD.exe` passes
 (`scripts\bench-agent.ps1 -Exe ...`, runs its own agent on 47831/47833). Firewall fix: install script blocks HUD on
 Public/Domain and its adb everywhere, and removes rules Windows' "Allow access?" prompt made. HUD 0.8.0 is installed
-on the laptop. Open: own APK signing key (ask: means reinstall + re-pair), the desktop (phase 7 install + budget
+on the laptop. APK now signed with the user's own key (`%USERPROFILE%\.hud-signing`, 2026-12-11; app reinstalled, re-pair with the laptop). Themes (Aurora/Sunset/Ocean) in `shared.phone.theme`. Open: the desktop (phase 7 install + budget
 check), then 1.0.0.
 
 **UI redesign done (2026-12-11)** from the user's mockup (phone, editor, icon; ROADMAP after phase 8). Home switches

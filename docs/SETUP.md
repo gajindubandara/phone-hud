@@ -133,8 +133,14 @@ kept. **Remove:** `uninstall-agent.ps1` (asks whether to delete `%APPDATA%\HUD` 
 
 ## 5. The phone app
 
-`.\scripts\build-app.ps1` copies `shared/widgets.json` into the app and builds `dist/hud-<version>.apk`, signed with
-a key kept **outside** the project folder (losing it means uninstalling before the next update).
+`.\scripts\build-app.ps1` copies `shared/widgets.json` into the app and builds
+`app\build\app\outputs\flutter-apk\app-arm64-v8a-release.apk`, signed with your own key, kept **outside** the
+project folder in `%USERPROFILE%\.hud-signing\` (`hud-release.jks` and `key.properties` with `storeFile`,
+`storePassword`, `keyAlias`, `keyPassword`; `HUD_SIGNING_DIR` names another folder). Back that folder up: losing it
+means uninstalling the app (and pairing again) before the next update. Without it the build falls back to Android's
+debug key and says so. Make a key with
+`keytool -genkeypair -v -keystore hud-release.jks -keyalg RSA -keysize 3072 -validity 10000 -alias hud -dname "CN=HUD, O=HUD"`
+(`keytool` is in Android Studio's `jbr\bin`).
 
 The build makes one APK per ABI (`--split-per-abi`). Find the phone's with
 `adb shell getprop ro.product.cpu.abilist` (budget Huawei phones often run 32-bit Android: `armeabi-v7a`) and

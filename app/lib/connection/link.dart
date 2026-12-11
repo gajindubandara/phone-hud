@@ -425,6 +425,17 @@ class Link extends ChangeNotifier {
   // The stream needs one topic; `system` (every 60 s) keeps `layout` events coming on a screen with no computer data.
   Set<String> _streamSet() => _wanted.isEmpty ? const {'system'} : _wanted;
 
+  /// Sends a change made on the phone (the theme) to the computer now; offline, the next connection does.
+  Future<void> syncLayout() async {
+    final c = client;
+    if (c == null) return;
+    try {
+      await layout.syncWith(c);
+    } catch (e) {
+      debugPrint('layout sync failed: $e');
+    }
+  }
+
   void _openStream() {
     final c = _client;
     if (c == null) return;

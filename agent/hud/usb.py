@@ -36,6 +36,18 @@ def find_adb() -> str | None:
     return None
 
 
+async def read_frame(stream: asyncio.StreamReader, size: int) -> bytes:
+    """One `adb track-devices` list of `size` bytes. adb on Windows writes its output in text mode, so each "\n" the
+    length counts arrives as "\r\n": "\r" is not counted (and dropped), or the next length would be read from
+    the middle of the list."""
+    out = bytearray()
+    while len(out) < size:
+        b = await stream.readexactly(1)
+        if b != b"\r":
+            out += b
+    return bytes(out)
+
+
 def parse_devices(payload: str) -> dict[str, str]:
     """`serial\\tstate` lines → {serial: state}."""
     out = {}
@@ -97,7 +109,7 @@ class UsbWatch:
                 size = int(head, 16)
                 if size > MAX_FRAME:
                     raise ValueError("unexpected adb output")
-                payload = (await p.stdout.readexactly(size)).decode("utf-8", "replace") if size else ""
+                payload = (await read_frame(p.stdout, size)).decode("utf-8", "replace") if size else ""
                 await self._update(parse_devices(payload))
         except asyncio.IncompleteReadError:
             pass  # adb server stopped (restart, another adb version): track again

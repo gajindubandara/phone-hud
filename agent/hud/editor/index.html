@@ -81,13 +81,14 @@
 <dialog id="dlg-phone">
   <h3>Phone options</h3>
   <div class="form">
+    <label>Theme <select id="p-theme"><option value="aurora">Aurora (indigo and emerald)</option><option value="sunset">Sunset (amber and rose)</option><option value="ocean">Ocean (cyan and sky)</option></select></label>
     <label>Rotation <select id="p-rotation"><option value="auto">Auto-rotate</option><option value="portrait">Portrait only</option><option value="landscape">Landscape only</option></select></label>
     <label>Back to the first screen after <input id="p-home" type="number" min="0" max="3600" step="10"> s without touches (0: never)</label>
     <label class="check"><input id="p-dim" type="checkbox"> Dim at night</label>
     <label>From <input id="p-from" type="time"> to <input id="p-to" type="time"></label>
     <label>Brightness at night <input id="p-bright" type="range" min="0" max="100"> <span id="p-bright-v"></span>%</label>
   </div>
-  <p class="muted small">A rotation chosen on the phone itself (long press → settings) wins over this one.</p>
+  <p class="muted small">A rotation chosen on the phone itself (long press → settings) wins over this one. The theme can be changed on the phone too; the newer choice wins.</p>
   <div class="row end"><button type="button" class="close primary">Done</button></div>
 </dialog>
 

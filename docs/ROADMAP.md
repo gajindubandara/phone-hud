@@ -241,7 +241,7 @@ Left for the desktop: Smart App Control, `install-agent.ps1`, pairing, the real 
 - [x] Version shown in the tray, the editor and the phone; warning when the agent is older than the app
 - [x] README with set-up steps
 - [x] Pinned versions with hashes; `pip-audit` clean; `pubspec.lock` committed
-- [ ] Release APK signed with an own key (still Android's debug key; switching means reinstalling and re-pairing once)
+- [x] Release APK signed with an own key (`%USERPROFILE%\.hud-signing`, SETUP §5; certificate `CN=HUD`, SHA-256 `fc44d505…1d7e`). Switching means reinstalling and re-pairing once
 - [x] Manual security checklist (SECURITY §11)
 - [ ] Final budget check on both computers and the phone (PERFORMANCE §4); results written here
 
@@ -268,6 +268,11 @@ Left for the desktop: Smart App Control, `install-agent.ps1`, pairing, the real 
 player), Processes and Resources in card style, Settings, the computer picker, the editor in the same look, a new
 icon for both apps; album pictures from Chrome (Spotify on the web) fixed. Checked on the Huawei and the laptop;
 105 agent tests, 12 app tests.
+
+**Follow-ups (2026-12-11):** three themes from the mockup (Aurora, Sunset, Ocean), set in the editor or on the phone;
+the top bar no longer flashes "connecting" while a computer is off; the clock's colon has proper spacing and the
+seconds are smaller. Fixed: the USB watcher lost step on every phone state change (adb on Windows sends "\r\n" but
+counts one byte) and restarted every time. 108 agent tests, 12 app tests.
 
 ## Backlog
 

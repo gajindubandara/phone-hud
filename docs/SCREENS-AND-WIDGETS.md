@@ -78,11 +78,19 @@ while that machine is off; the change reaches it through the phone ([CONNECTION.
     music plays), the selected computer (tap: a list of the paired computers to pick from; "2 on" when more than one
     is on), the phone's battery, settings;
   - on other screens: "● Laptop • Processes" (tap: the same computer list), the battery and settings.
+  - Retrying a computer that is off is quiet (2026-12-11, the user's wish): "connecting" is never shown; the pill
+    looks offline (grey dot) until the computer answers.
 - **Now Playing** (Home's clock, size L and up): when the computer starts playing, the clock shrinks and a big player
   (album picture, title, artist, progress, controls, volume) fills the lower half; 2 minutes after the music stops
   the clock fills the screen again. A tap on the toggle wins until the music next starts or stops. Phone settings:
   "When music plays" (default) or "Only when I tap" (`data/home_mode.dart`).
 - Look: the app's near-black with two soft glows (screens with the default `#000000` background), glass cards.
+- **Themes** (2026-12-11, the mockup's three colour sets): **Aurora** (indigo and emerald glows, the default),
+  **Sunset** (amber and rose), **Ocean** (cyan and sky). A theme sets the two glows and the accent (Now Playing's
+  progress bar); data keeps its own colours. It is `shared.phone.theme`, set in the editor (*Phone options*) or in
+  the phone's settings (*Display*), so it reaches both computers; the newer choice wins (CONNECTION §6). The editor's
+  page and phone preview follow it. Tables: `common.dart` `hudThemes` and `editor.js` `THEMES`.
+- Clock: the colon has room on both sides and uses Inter's raised colon; the seconds are 0.14 of the digits' size.
 - One screen is **home**: the phone returns to it after a set time without touches (optional).
 
 ### Pre-built screens
@@ -136,6 +144,7 @@ Stored at `%APPDATA%\HUD\layout.json` on each computer and in the phone app's fo
     ],
     "weather": { "name": "London", "lat": 51.51, "lon": -0.13, "units": "metric" },
     "phone": {
+      "theme": "aurora",
       "rotation": "auto",
       "homeAfterSeconds": 120,
       "nightDim": { "from": "23:00", "to": "07:00", "brightness": 10 }

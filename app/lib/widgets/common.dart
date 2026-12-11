@@ -69,6 +69,23 @@ const warnColor = Color(0xFFF87171); // red
 const okColor = Color(0xFF34D399); // emerald
 const fuchsiaColor = Color(0xFFE879F9); // the storage bar's far end
 
+/// The mockup's colour sets (SCREENS-AND-WIDGETS §5): the two background glows and the accent (Now Playing's bar).
+/// Data keeps its own colours. The editor's editor.js has the same table.
+class HudTheme {
+  const HudTheme(this.label, this.glow1, this.glow2, this.accent);
+  final String label;
+  final Color glow1, glow2, accent;
+}
+
+const hudThemes = <String, HudTheme>{
+  'aurora': HudTheme('Aurora', Color(0xFF6366F1), Color(0xFF10B981), Color(0xFF34D399)),
+  'sunset': HudTheme('Sunset', Color(0xFFF59E0B), Color(0xFFF43F5E), Color(0xFFFB7185)),
+  'ocean': HudTheme('Ocean', Color(0xFF06B6D4), Color(0xFF0EA5E9), Color(0xFF38BDF8)),
+};
+
+/// The theme the layout names (set in the editor or in the phone's settings).
+HudTheme themeOf(LayoutStore layout) => hudThemes[layout.phoneOptions['theme']] ?? hudThemes['aurora']!;
+
 /// Numbers: JetBrains Mono, tabular.
 const monoStyle = TextStyle(fontFamily: mono, fontFeatures: [FontFeature.tabularFigures()], height: 1.2);
 

@@ -348,6 +348,7 @@ function renderGrid() {
   const plain = (s.background || '#000000').toUpperCase() === '#000000'; // the app's near-black with its glows
   frame.style.background = plain ? '' : s.background;
   frame.classList.toggle('glows', plain);
+  applyTheme();
   // The top bar takes the same share of the screen as on the phone; the grid gets the rest.
   const barH = s.showTopBar ? Math.round(size.h * TOP_BAR * (o === 'landscape' ? 1 : 0.5)) : 0;
   if (barH) frame.append(topBarPreview(s, o, barH));
@@ -788,8 +789,23 @@ async function weatherSearch() {
   })));
 }
 
+// The mockup's colour sets (the app's common.dart has the same): two glows (r,g,b) and the accent.
+const THEMES = {
+  aurora: { g1: '99,102,241', g2: '16,185,129', accent: '#34D399' },
+  sunset: { g1: '245,158,11', g2: '244,63,94', accent: '#FB7185' },
+  ocean: { g1: '6,182,212', g2: '14,165,233', accent: '#38BDF8' },
+};
+function applyTheme() {
+  const t = THEMES[S.doc?.shared?.phone?.theme] || THEMES.aurora;
+  const root = document.documentElement.style;
+  root.setProperty('--g1', t.g1);
+  root.setProperty('--g2', t.g2);
+  root.setProperty('--accent', t.accent);
+}
+
 function openPhone() {
   const p = S.doc.shared.phone;
+  $('p-theme').value = p.theme || 'aurora';
   $('p-rotation').value = p.rotation;
   $('p-home').value = p.homeAfterSeconds;
   $('p-dim').checked = p.nightDim.enabled;
@@ -806,6 +822,7 @@ function phoneChanged() {
   $('p-bright-v').textContent = bright;
   change(() => {
     const p = S.doc.shared.phone;
+    p.theme = $('p-theme').value;
     p.rotation = $('p-rotation').value;
     if (Number.isFinite(home) && home >= 0 && home <= 3600) p.homeAfterSeconds = home;
     p.nightDim.enabled = $('p-dim').checked;
@@ -813,6 +830,7 @@ function phoneChanged() {
     if (/^\d\d:\d\d$/.test($('p-to').value)) p.nightDim.to = $('p-to').value;
     p.nightDim.brightness = bright;
   }, { redraw: false });
+  applyTheme();
 }
 
 let diagTimer = null;
@@ -937,7 +955,7 @@ function wire() {
     $('w-current').textContent = 'No location set.';
   });
   $('open-phone').addEventListener('click', openPhone);
-  for (const id of ['p-rotation', 'p-home', 'p-dim', 'p-from', 'p-to', 'p-bright']) $(id).addEventListener('change', phoneChanged);
+  for (const id of ['p-theme', 'p-rotation', 'p-home', 'p-dim', 'p-from', 'p-to', 'p-bright']) $(id).addEventListener('change', phoneChanged);
   $('p-bright').addEventListener('input', () => { $('p-bright-v').textContent = $('p-bright').value; });
   $('open-diag').addEventListener('click', openDiag);
   $('open-pair').addEventListener('click', () => openPair());

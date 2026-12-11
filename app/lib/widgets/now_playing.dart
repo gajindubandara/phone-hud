@@ -122,7 +122,7 @@ class _Player extends StatelessWidget {
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Bar(pos / dur, color: memColor, height: 5),
+                  Bar(pos / dur, color: themeOf(Hud.of(context).layout).accent, height: 5),
                   const SizedBox(height: 6),
                   Row(
                     children: [

@@ -86,6 +86,9 @@ class PhoneOptions(_Strict):
     rotation: Literal["auto", "portrait", "landscape"] = "auto"
     homeAfterSeconds: int = Field(0, ge=0, le=3600)  # 0: off
     nightDim: NightDim = Field(default_factory=NightDim)
+    # The mockup's colour sets: the two background glows and the accent (SCREENS-AND-WIDGETS §5). Set in the
+    # editor or on the phone; it travels with the shared section.
+    theme: Literal["aurora", "sunset", "ocean"] = "aurora"
 
 
 class SensorInfo(_Strict):

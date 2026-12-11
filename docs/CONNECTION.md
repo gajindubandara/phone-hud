@@ -111,6 +111,10 @@ seen) and stamps the time and the machine id. Several changed sections (for exam
 machine) are checked and saved together, all or nothing. If a section changed on another machine since the editor
 loaded it, the editor asks before overwriting it.
 
+**Editing on the phone:** only the theme (SCREENS-AND-WIDGETS §5). The phone writes a new revision of `shared`
+(`updatedBy: "phone"`, its UTC time), keeps it, and syncs it to the connected computer at once; a computer that is
+off gets it at the next connection, like any newer section.
+
 **Phone size:** after connecting, the phone sends `POST /api/phone/hello` with its screen size, so the editor's phone
 frame has the real shape.
 

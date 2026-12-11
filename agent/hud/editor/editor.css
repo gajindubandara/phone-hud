@@ -6,6 +6,7 @@
   --line-2: rgba(255,255,255,.18); --text: #f2f4f7; --soft: rgba(255,255,255,.65); --muted: rgba(255,255,255,.45);
   --sky: #38bdf8; --emerald: #34d399; --indigo: #818cf8; --purple: #c084fc; --cyan: #22d3ee; --rose: #fb7185;
   --amber: #fcd34d; --warn: #f87171; --accent: var(--emerald);
+  --g1: 99,102,241; --g2: 16,185,129; /* the theme's glows (editor.js applyTheme) */
   --sans: "Inter", "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
   --mono: "JetBrains Mono", "Cascadia Mono", "Cascadia Code", Consolas, monospace;
   color-scheme: dark;
@@ -14,8 +15,8 @@
 html, body { height: 100%; margin: 0; }
 body { display: flex; flex-direction: column; color: var(--text); font: 14px/1.45 var(--sans);
   background:
-    radial-gradient(600px 600px at -80px -120px, rgba(99,102,241,.16), transparent 70%),
-    radial-gradient(700px 700px at calc(100% + 120px) calc(100% + 160px), rgba(16,185,129,.13), transparent 70%),
+    radial-gradient(600px 600px at -80px -120px, rgba(var(--g1),.16), transparent 70%),
+    radial-gradient(700px 700px at calc(100% + 120px) calc(100% + 160px), rgba(var(--g2),.13), transparent 70%),
     var(--bg);
   background-attachment: fixed; }
 ::selection { background: rgba(52,211,153,.35); }
@@ -126,8 +127,8 @@ p.ok { color: var(--emerald); }
   box-shadow: 0 0 0 1px rgba(255,255,255,.12), 0 30px 80px rgba(0,0,0,.8); }
 #frame.glows::before { content: ""; position: absolute; inset: 0; pointer-events: none;
   background:
-    radial-gradient(circle at 0 0, rgba(99,102,241,.20), transparent 45%),
-    radial-gradient(circle at 100% 100%, rgba(16,185,129,.16), transparent 45%); }
+    radial-gradient(circle at 0 0, rgba(var(--g1),.20), transparent 45%),
+    radial-gradient(circle at 100% 100%, rgba(var(--g2),.16), transparent 45%); }
 #frame .grid-stack { background-image:
     linear-gradient(to right, rgba(255,255,255,.05) 1px, transparent 1px),
     linear-gradient(to bottom, rgba(255,255,255,.05) 1px, transparent 1px);

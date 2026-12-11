@@ -36,7 +36,7 @@ class ScreenView extends StatelessWidget {
       color: plain ? bgColor : parseColor(bg),
       child: Stack(
         children: [
-          if (plain) const Positioned.fill(child: _Glows()),
+          if (plain) Positioned.fill(child: _Glows(themeOf(hud.layout))),
           Padding(
             padding: const EdgeInsets.all(gap / 2),
             child: Column(
@@ -44,7 +44,10 @@ class ScreenView extends StatelessWidget {
                 if (topBar)
                   Padding(
                     padding: const EdgeInsets.fromLTRB(gap / 2, gap / 2, gap / 2, gap),
-                    child: SizedBox(height: 30, child: TopBar(hasClock: hasClock, title: '${screen['name'] ?? ''}')),
+                    child: SizedBox(
+                      height: 30,
+                      child: TopBar(hasClock: hasClock, title: '${screen['name'] ?? ''}'),
+                    ),
                   ),
                 Expanded(
                   child: LayoutBuilder(
@@ -85,18 +88,19 @@ class ScreenView extends StatelessWidget {
   }
 }
 
-/// Two large soft lights behind the widgets (indigo top left, emerald bottom right): plain radial gradients, painted
-/// once in their own layer. The mockup blurs coloured circles, which would cost the phone's GPU every frame.
+/// Two large soft lights behind the widgets (the theme's colours, top left and bottom right): plain radial gradients,
+/// painted once in their own layer. The mockup blurs coloured circles, which would cost the phone's GPU every frame.
 class _Glows extends StatelessWidget {
-  const _Glows();
+  const _Glows(this.theme);
+  final HudTheme theme;
 
   @override
-  Widget build(BuildContext context) => const RepaintBoundary(
+  Widget build(BuildContext context) => RepaintBoundary(
     child: Stack(
       clipBehavior: Clip.hardEdge,
       children: [
-        Positioned(left: -160, top: -190, width: 460, height: 460, child: _Glow(Color(0x2E6366F1))),
-        Positioned(right: -170, bottom: -210, width: 500, height: 500, child: _Glow(Color(0x2410B981))),
+        Positioned(left: -160, top: -190, width: 460, height: 460, child: _Glow(theme.glow1.withAlpha(0x2E))),
+        Positioned(right: -170, bottom: -210, width: 500, height: 500, child: _Glow(theme.glow2.withAlpha(0x24))),
       ],
     ),
   );

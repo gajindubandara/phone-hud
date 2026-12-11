@@ -277,10 +277,12 @@ def create_app(settings: Settings, hub: Hub | None = None, store=None, auth: Aut
                 while not gone.is_set():
                     ready = asyncio.ensure_future(sub.ready.wait())
                     removed = asyncio.ensure_future(gone.wait())
-                    done, pending = await asyncio.wait({ready, removed}, timeout=KEEPALIVE_S,
-                                                       return_when=asyncio.FIRST_COMPLETED)
-                    for f in pending:
-                        f.cancel()
+                    try:
+                        done, _ = await asyncio.wait({ready, removed}, timeout=KEEPALIVE_S,
+                                                     return_when=asyncio.FIRST_COMPLETED)
+                    finally:  # also when the stream is closed mid-wait, or asyncio logs "Task was destroyed"
+                        ready.cancel()
+                        removed.cancel()
                     if gone.is_set():
                         break  # the phone was removed: end the stream; its next request gets 401
                     if not done:

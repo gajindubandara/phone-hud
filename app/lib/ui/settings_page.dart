@@ -62,7 +62,7 @@ class _SettingsPageState extends State<SettingsPage> {
           builder: (context, _) => LayoutBuilder(
             builder: (context, box) {
               final two = box.maxWidth >= 600; // landscape: two columns of cards
-              final left = [_computers(link, hud), _display(link)];
+              final left = [_computers(link, hud), _display(link, hud)];
               final right = [_connection(link, hud), _advancedCard(link)];
               Widget column(List<Widget> cards) => Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -189,9 +189,22 @@ class _SettingsPageState extends State<SettingsPage> {
     ],
   );
 
-  Widget _display(Link link) => _Card(
+  Widget _display(Link link, Hud hud) => _Card(
     title: 'Display',
     children: [
+      const _Caption('Theme'),
+      ListenableBuilder(
+        listenable: hud.layout,
+        builder: (context, _) => Segmented<String>(
+          size: 12,
+          items: [for (final e in hudThemes.entries) (e.key, e.value.label, e.value.accent)],
+          value: '${hud.layout.phoneOptions['theme'] ?? 'aurora'}',
+          onChanged: (v) async {
+            if (await hud.layout.setPhoneOption('theme', v)) link.syncLayout();
+          },
+        ),
+      ),
+      const SizedBox(height: 12),
       const _Caption('Rotation'),
       Segmented<String>(
         size: 12,

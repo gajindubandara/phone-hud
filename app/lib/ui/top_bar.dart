@@ -75,8 +75,8 @@ class TopBar extends StatelessWidget {
     final name = link.problem == LinkProblem.notPaired ? 'No computer' : hud.layout.machineName(link.machineId);
     final color = switch ((link.problem, link.state)) {
       (LinkProblem.none, LinkState.online) => link.agentOld ? upColor : okColor,
-      (LinkProblem.none, LinkState.connecting) => upColor,
-      (LinkProblem.none, LinkState.offline) => dimText,
+      // Trying again happens quietly: it looks like offline until the computer answers.
+      (LinkProblem.none, LinkState.connecting || LinkState.offline) => dimText,
       _ => warnColor,
     };
     return Row(
@@ -139,8 +139,7 @@ class TopBar extends StatelessWidget {
       (LinkProblem.notPaired, _) => (warnColor, 'not paired'),
       (LinkProblem.identityChanged, _) => (warnColor, 'pair again'),
       (_, LinkState.online) => (link.agentOld ? upColor : okColor, link.agentOld ? 'update HUD' : null),
-      (_, LinkState.connecting) => (upColor, 'connecting'),
-      (_, LinkState.offline) => (dimText, 'offline'),
+      (_, LinkState.connecting || LinkState.offline) => (dimText, 'offline'), // retries are quiet
     };
     final name = link.problem == LinkProblem.notPaired ? 'No computer' : hud.layout.machineName(link.machineId);
     return [
@@ -225,7 +224,7 @@ class _ComputerRow extends StatelessWidget {
     final link = hud.link;
     final selected = id == link.machineId;
     final via = link.via(id);
-    final status = on ? (via ?? 'on') : (selected && link.state == LinkState.connecting ? 'connecting' : 'off');
+    final status = on ? (via ?? 'on') : 'off'; // retries are quiet, as in the top bar
     return ListTile(
       enabled: on || selected,
       leading: Icon(Icons.laptop_outlined, color: on ? Colors.white : dimText),

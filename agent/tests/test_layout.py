@@ -200,6 +200,22 @@ def test_phone_brings_newer_shared_and_gets_what_it_lacks(tmp_path):
     assert ME in reply["machines"]  # the phone hadn't seen this machine's section
 
 
+def test_theme_set_on_the_phone_travels_and_bad_themes_are_refused(tmp_path):
+    s = fresh(tmp_path)
+    assert s.doc["shared"]["phone"]["theme"] == "aurora"  # the default
+    phone_shared = copy.deepcopy(s.doc["shared"])
+    phone_shared["phone"]["theme"] = "sunset"
+    phone_shared.update(revision=phone_shared["revision"] + 1, updatedAt="2026-12-11T12:00:00Z", updatedBy="phone")
+    s.merge(phone_shared, {})
+    assert s.doc["shared"]["phone"]["theme"] == "sunset"
+    bad = copy.deepcopy(s.doc["shared"])
+    bad["phone"]["theme"] = "neon"
+    bad["revision"] += 1
+    with pytest.raises(LayoutError):
+        s.merge(bad, {})
+    assert s.doc["shared"]["phone"]["theme"] == "sunset"
+
+
 def test_agent_answers_with_its_newer_section(tmp_path):
     s = fresh(tmp_path)
     shared = copy.deepcopy(s.doc["shared"])

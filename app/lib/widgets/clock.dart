@@ -127,7 +127,7 @@ class _ClockWidgetState extends State<ClockWidget> {
             ':${two(_now.second)}',
             style: TextStyle(
               color: color.withValues(alpha: 0.45),
-              fontSize: 0.19 * f,
+              fontSize: 0.14 * f,
               fontFamily: mono,
               fontWeight: FontWeight.w500,
               fontFeatures: const [FontFeature.tabularFigures()],
@@ -141,11 +141,22 @@ class _ClockWidgetState extends State<ClockWidget> {
       children: [
         Text.rich(
           TextSpan(
+            // The digits are set tight, but the colon gets air on both sides (the tight spacing would otherwise
+            // also pull it against the hour and the minutes), and Inter's raised colon ('case') so it sits in the
+            // middle of the digits.
             children: [
-              TextSpan(text: hour),
+              TextSpan(text: hour.substring(0, hour.length - 1)),
+              TextSpan(
+                text: hour.substring(hour.length - 1),
+                style: TextStyle(letterSpacing: digital ? 0.02 * f : 0.035 * f),
+              ),
               TextSpan(
                 text: ':',
-                style: TextStyle(color: color.withValues(alpha: colonDim ? 0.4 : 0.95)),
+                style: TextStyle(
+                  color: color.withValues(alpha: colonDim ? 0.4 : 0.95),
+                  letterSpacing: digital ? 0.02 * f : 0.035 * f,
+                  fontFeatures: const [FontFeature.tabularFigures(), FontFeature('case')],
+                ),
               ),
               TextSpan(text: two(_now.minute)),
             ],

@@ -5,6 +5,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
+
 import '../platform.dart';
 
 import '../connection/agent_client.dart';
@@ -104,6 +105,26 @@ class LayoutStore extends ChangeNotifier {
       }
     }
     return out;
+  }
+
+  /// A phone option chosen on the phone (the theme): a new revision of the shared section, which the next sync
+  /// (or [syncWith] right away) sends to the computer. The newer choice wins, as for any section.
+  Future<bool> setPhoneOption(String key, Object value) async {
+    final s = shared;
+    if (s == null) return false;
+    final copy = jsonDecode(jsonEncode(s)) as Section;
+    final phone = (copy['phone'] as Map<String, dynamic>?) ?? <String, dynamic>{};
+    if (phone[key] == value) return false;
+    phone[key] = value;
+    copy['phone'] = phone;
+    copy['revision'] = ((copy['revision'] as num?)?.toInt() ?? 0) + 1;
+    final t = DateTime.now().toUtc();
+    copy['updatedAt'] = '${t.toIso8601String().substring(0, 19)}Z';
+    copy['updatedBy'] = 'phone';
+    _doc!['shared'] = copy;
+    await _save();
+    notifyListeners();
+    return true;
   }
 
   Section get phoneOptions => (shared?['phone'] as Section?) ?? const {};
