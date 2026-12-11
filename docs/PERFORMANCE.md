@@ -43,7 +43,7 @@ is at the 80 MB target; phase 8's budget check looks at it again.
 
 | Measure | Target | Ceiling |
 |---|---|---|
-| APK size (one ABI) | ≤ 16 MB (raised from 12 MB on 2026-12-10: an almost empty app is already 13.8 MB, 10.8 MB of it the Flutter engine. Size is the least important budget; CPU and RAM come first) | 18 MB |
+| APK size (one ABI) | ≤ 16 MB (raised from 12 MB on 2026-12-10: an almost empty app is already 13.8 MB, 10.8 MB of it the Flutter engine. Size is the least important budget; CPU and RAM come first). 16.2 MB since the redesign (2026-12-11: fonts about 0.5 MB), accepted as size matters least | 18 MB |
 | RAM (app total) | ≤ 120 MB | 180 MB |
 | Swiping between screens | 60 fps, no dropped frames visible | 45 fps |
 | Widget updates | ≤ 1 per second per widget | — |
@@ -90,6 +90,7 @@ files are read once and served from memory. While open: a normal web page; the a
 | **Repaint only what changed** | Each widget in its own `RepaintBoundary`; data in small `ValueNotifier`s so a CPU update repaints only the CPU widget. |
 | **Cheap drawing** | No blur, no shadows, no opacity animations; solid colours; `const` widgets; charts limited to 60 points and drawn with `CustomPainter`, which repaints straight from its history without rebuilding widgets (no `fl_chart`). |
 | **Neighbours built ahead** | `PageView(allowImplicitScrolling: true)` builds the next and previous screen before a swipe reaches them, so a swipe never builds a screen mid-animation. Their topics stay unsubscribed until they are on display. |
+| **The redesigned look (2026-12-11)** | Glass cards without blur (a blur filter is redrawn every frame on the phone's GPU); the glows are two radial gradients painted once in their own layer; no always-running animations (equalizer, pings, shimmer); no shadow on the clock (it changes every second). The editor uses Windows' fonts, not bundled ones: the agent keeps editor files in memory. |
 | **Few packages** | Only `http` and Material. Settings, the app folder and keep-screen-on are a few lines in `prefs.dart` / `MainActivity.kt` instead of three plugins (less code loaded at start, 0.7 MB smaller APK). |
 | **Images at display size** | Album pictures decoded with `cacheWidth` matching the widget size. |
 | **Clock** | Repaints once a second, only the text. |

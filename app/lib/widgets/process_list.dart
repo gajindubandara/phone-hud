@@ -68,87 +68,166 @@ class _ProcessListWidgetState extends State<ProcessListWidget> {
   Widget build(BuildContext context) {
     final showSearch = widget.cell.settings['showSearch'] != false;
     return Tile(
-      padding: const EdgeInsets.fromLTRB(8, 6, 8, 4),
-      child: Column(children: [
-        SizedBox(
-          height: 34,
-          child: Row(children: [
-            if (showSearch)
-              Expanded(
-                child: TextField(
-                  style: const TextStyle(fontSize: 14, color: Colors.white),
-                  decoration: const InputDecoration(
-                    isDense: true,
-                    hintText: 'Search',
-                    prefixIcon: Icon(Icons.search, size: 18),
-                    prefixIconConstraints: BoxConstraints(minWidth: 28),
-                    border: InputBorder.none,
-                  ),
-                  onChanged: (s) => setState(() => _search = s.trim()),
+      padding: const EdgeInsets.fromLTRB(8, 8, 8, 4),
+      child: Column(
+        children: [
+          SizedBox(
+            height: 30,
+            child: Row(
+              children: [
+                if (showSearch)
+                  Expanded(
+                    child: Align(
+                      alignment: Alignment.centerLeft,
+                      child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 240), child: _searchBox()),
+                    ),
+                  )
+                else
+                  const Spacer(),
+                const SizedBox(width: 8),
+                Pill(
+                  selected: _grouped,
+                  padding: const EdgeInsets.all(6),
+                  onTap: () => setState(() => _grouped = !_grouped),
+                  child: const Icon(Icons.workspaces_outline, size: 15),
                 ),
-              )
-            else
-              const Spacer(),
-            _chip('CPU', 'cpu'),
-            _chip('Mem', 'mem'),
-            _chip('A–Z', 'name'),
-            IconButton(
-              tooltip: 'Group by name',
-              iconSize: 20,
-              color: _grouped ? cpuColor : dimText,
-              icon: const Icon(Icons.workspaces_outline),
-              onPressed: () => setState(() => _grouped = !_grouped),
+                const SizedBox(width: 6),
+                Segmented<String>(
+                  items: const [('cpu', 'CPU', cpuColor), ('mem', 'RAM', memColor), ('name', 'A–Z', Colors.white)],
+                  value: _sort,
+                  onChanged: (v) => setState(() => _sort = v),
+                ),
+              ],
             ),
-          ]),
-        ),
-        const Divider(height: 1, color: Color(0xFF242B33)),
-        Expanded(
-          child: TopicView(
-            topic: 'processes',
-            label: 'Processes',
-            builder: (context, data) {
-              final rows = _rows(data);
-              return ListView.builder(
-                itemExtent: 30,
-                itemCount: rows.length,
-                itemBuilder: (context, i) => _line(context, rows[i]),
-              );
-            },
           ),
-        ),
-      ]),
+          const SizedBox(height: 6),
+          const Divider(height: 1, color: Color(0x12FFFFFF)),
+          Expanded(
+            child: TopicView(
+              topic: 'processes',
+              label: 'Processes',
+              builder: (context, data) {
+                final rows = _rows(data);
+                if (rows.isEmpty) {
+                  return const Center(
+                    child: Text('No matching processes', style: TextStyle(color: dimText, fontSize: 13)),
+                  );
+                }
+                var topMem = 1024.0; // bars for memory: against the biggest row, at least 1 GB
+                for (final r in rows) {
+                  if (r.mem > topMem) topMem = r.mem;
+                }
+                return LayoutBuilder(
+                  builder: (context, box) {
+                    final wide = box.maxWidth >= 460;
+                    return ListView.builder(
+                      padding: const EdgeInsets.only(top: 2),
+                      itemExtent: 32,
+                      itemCount: rows.length,
+                      itemBuilder: (context, i) => _line(context, rows[i], topMem, wide),
+                    );
+                  },
+                );
+              },
+            ),
+          ),
+        ],
+      ),
     );
   }
 
-  Widget _chip(String text, String key) => GestureDetector(
-        onTap: () => setState(() => _sort = key),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 6),
-          child: Text(text,
-              style: TextStyle(
-                  fontSize: 13, color: _sort == key ? cpuColor : dimText, fontWeight: FontWeight.w600)),
+  // The icon beside a collapsed field (no padding of its own), so the text and its hint sit exactly in the middle.
+  Widget _searchBox() => Container(
+    height: 30,
+    padding: const EdgeInsets.symmetric(horizontal: 9),
+    decoration: BoxDecoration(
+      color: const Color(0x0FFFFFFF),
+      borderRadius: BorderRadius.circular(9),
+      border: Border.all(color: glassBorder),
+    ),
+    child: Row(
+      children: [
+        const Icon(Icons.search_rounded, size: 15, color: dimText),
+        const SizedBox(width: 7),
+        Expanded(
+          child: TextField(
+            textAlignVertical: TextAlignVertical.center,
+            style: const TextStyle(fontSize: 12.5, color: Colors.white, height: 1.2),
+            cursorColor: memColor,
+            cursorHeight: 14,
+            decoration: const InputDecoration(
+              isCollapsed: true,
+              hintText: 'Search process…',
+              hintStyle: TextStyle(fontSize: 12.5, color: Color(0x66FFFFFF), height: 1.2),
+              border: InputBorder.none,
+              enabledBorder: InputBorder.none,
+              focusedBorder: InputBorder.none,
+              filled: false,
+            ),
+            onChanged: (s) => setState(() => _search = s.trim()),
+          ),
         ),
-      );
+      ],
+    ),
+  );
 
-  Widget _line(BuildContext context, _Row r) => InkWell(
-        onTap: () => _confirmEnd(context, r),
-        child: Row(children: [
-          Expanded(
-            child: Text(r.pids.length > 1 ? '${r.name}  ×${r.pids.length}' : r.name,
-                maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white, fontSize: 14)),
-          ),
-          SizedBox(
-            width: 58,
-            child: Text('${r.cpu.toStringAsFixed(r.cpu < 10 ? 1 : 0)}%',
+  Widget _line(BuildContext context, _Row r, double topMem, bool wide) {
+    final byMem = _sort == 'mem';
+    final cpu = '${r.cpu.toStringAsFixed(r.cpu < 10 ? 1 : 0)}%';
+    final value = byMem ? mb(r.mem) : cpu;
+    final other = byMem ? cpu : mb(r.mem);
+    // CPU: a full bar at 25 % of the machine; memory: against the biggest row.
+    final fill = byMem ? r.mem / topMem : r.cpu / 25;
+    return InkWell(
+      borderRadius: BorderRadius.circular(8),
+      onTap: () => _confirmEnd(context, r),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 4),
+        child: Row(
+          children: [
+            if (r.pids.length > 1) ...[
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
+                decoration: BoxDecoration(color: const Color(0x0FFFFFFF), borderRadius: BorderRadius.circular(4)),
+                child: Text('×${r.pids.length}', style: monoStyle.copyWith(fontSize: 10, color: dimText)),
+              ),
+              const SizedBox(width: 8),
+            ],
+            Expanded(
+              child: Text(
+                r.name,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(color: Color(0xE6FFFFFF), fontSize: 13, fontWeight: FontWeight.w500),
+              ),
+            ),
+            if (wide)
+              SizedBox(
+                width: 70,
+                child: Text(
+                  other,
+                  textAlign: TextAlign.right,
+                  style: monoStyle.copyWith(fontSize: 11, color: dimText),
+                ),
+              ),
+            const SizedBox(width: 10),
+            SizedBox(
+              width: wide ? 110 : 56,
+              child: Bar(fill, color: byMem ? memColor : cpuColor, height: 5),
+            ),
+            SizedBox(
+              width: 70,
+              child: Text(
+                value,
                 textAlign: TextAlign.right,
-                style: TextStyle(fontSize: 13, color: r.cpu >= 10 ? upColor : softText)),
-          ),
-          SizedBox(
-            width: 72,
-            child: Text(mb(r.mem), textAlign: TextAlign.right, style: const TextStyle(fontSize: 13, color: softText)),
-          ),
-        ]),
-      );
+                style: monoStyle.copyWith(fontSize: 12, fontWeight: FontWeight.w600, color: Colors.white),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
 
   Future<void> _confirmEnd(BuildContext context, _Row r) async {
     final link = Hud.of(context).link;
@@ -157,9 +236,11 @@ class _ProcessListWidgetState extends State<ProcessListWidget> {
       context: context,
       builder: (context) => AlertDialog(
         title: Text('End ${r.name}?'),
-        content: Text(many
-            ? '${r.pids.length} processes with this name. Unsaved work in them is lost.'
-            : 'Process ${r.pids.first}. Unsaved work in it is lost.'),
+        content: Text(
+          many
+              ? '${r.pids.length} processes with this name. Unsaved work in them is lost.'
+              : 'Process ${r.pids.first}. Unsaved work in it is lost.',
+        ),
         actions: [
           TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
           if (!many) TextButton(onPressed: () => Navigator.pop(context, 'tree'), child: const Text('End tree')),

@@ -20,6 +20,9 @@ Public/Domain and its adb everywhere, and removes rules Windows' "Allow access?"
 on the laptop. Open: own APK signing key (ask: means reinstall + re-pair), the desktop (phase 7 install + budget
 check), then 1.0.0.
 
+**UI redesign done (2026-12-11)** from the user's mockup (phone, editor, icon; ROADMAP after phase 8). Home switches
+to Now Playing by itself while music plays; editor previews follow the phone's look.
+
 **Phase 7** (laptop part committed, 85a0745): switcher, selection rules, layout sync, USB watcher (`usb.py`), packaging
 (`build-agent.ps1`, `install-agent.ps1`), editor in an Edge app window. The desktop is still to install and pair. The
 phone still has "Desktop (sim)" paired (forget it there).

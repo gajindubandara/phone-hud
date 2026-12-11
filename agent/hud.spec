@@ -11,12 +11,12 @@ root = os.path.dirname(agent)
 build = os.path.join(root, "build", "agent")
 os.makedirs(build, exist_ok=True)
 
-# The icon: the tray drawing, saved as .ico.
+# The icon: hud/editor/icon.png (scripts/make_icons.py), saved as .ico.
 sys.path.insert(0, agent)
 from hud.tray import _icon_image  # noqa: E402
 
 icon = os.path.join(build, "hud.ico")
-_icon_image().save(icon, sizes=[(16, 16), (32, 32), (48, 48), (64, 64)])
+_icon_image().save(icon, sizes=[(16, 16), (24, 24), (32, 32), (48, 48), (64, 64), (128, 128), (256, 256)])
 
 hidden = (
     collect_submodules("hud.providers")  # loaded by name when a topic starts (topics.py)

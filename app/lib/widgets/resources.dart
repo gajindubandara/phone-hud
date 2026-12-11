@@ -1,55 +1,155 @@
-// Resource widgets: CPU, Memory, GPU, Temperatures, Disks, Network, Battery (AGENT §3.1 for the fields).
+// Resource widgets: CPU, Memory, GPU, Temperatures, Disks, Network, Battery (AGENT §3.1 for the fields), drawn as the
+// user's mockup cards (2026-12-11): a coloured title, a big number with a mono detail, a tag, and a chart or bars.
 
 import 'package:material_ui/material_ui.dart';
 
 import '../layout/size_class.dart';
 import 'common.dart';
 
-/// A title line, a big number, and (when there is room) a 60 s chart under it.
-class _Meter extends StatelessWidget {
-  const _Meter({required this.cell, required this.title, required this.value, this.detail = const [],
-      this.chart, this.below});
+TextStyle _big(double size) => TextStyle(
+  color: Colors.white,
+  fontSize: size,
+  fontWeight: FontWeight.w700,
+  fontFeatures: const [FontFeature.tabularFigures()],
+  height: 1,
+);
+
+/// The mockup's data card. Tall: title, then the number with [sub] beside it, [tag] at the top right, and [body]
+/// (or [chart]) filling the rest. One row high: title and number on the left, the chart on the right. 1×1: just the
+/// number.
+class _Card extends StatelessWidget {
+  const _Card({
+    required this.cell,
+    required this.title,
+    required this.color,
+    required this.value,
+    this.sub,
+    this.tag,
+    this.tagColor,
+    this.chart,
+    this.body,
+  });
   final Cell cell;
   final String title;
+  final Color color;
   final String value;
-  final List<String> detail;
+  final String? sub;
+  final String? tag;
+  final Color? tagColor;
   final Widget? chart;
-  final Widget? below;
+  final Widget? body;
 
   @override
   Widget build(BuildContext context) {
-    final size = cell.size;
-    if (size == SizeClass.xs) {
-      return Column(children: [
-        Label(title, color: dimText, size: 11),
-        Expanded(child: Fit(value, style: const TextStyle(color: Colors.white, fontSize: 60), align: Alignment.center)),
-      ]);
+    if (cell.size == SizeClass.xs) {
+      return Column(
+        children: [
+          CardTitle(title, color, size: 10),
+          Expanded(
+            child: Fit(value, style: _big(60), align: Alignment.center),
+          ),
+        ],
+      );
     }
-    final wide = cell.w > cell.h * 2; // e.g. 4×1: number and details side by side
-    final head = Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
-      Expanded(
-        flex: 3,
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Label(title, color: dimText, size: 12),
-          Expanded(child: Fit(value, style: const TextStyle(color: Colors.white, fontSize: 60))),
-        ]),
-      ),
-      if (detail.isNotEmpty)
+    if (cell.h == 1) {
+      final side = chart != null && cell.w >= 3;
+      return Row(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Expanded(
+            flex: 5,
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    CardTitle(title, color, size: 10),
+                    if (sub != null && cell.w >= 3) ...[const SizedBox(width: 6), Flexible(child: Tag(sub!, color))],
+                  ],
+                ),
+                const SizedBox(height: 4),
+                Flexible(
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: Alignment.centerLeft,
+                    child: Text(value, style: _big(26)),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          if (side) ...[
+            const SizedBox(width: 10),
+            Expanded(
+              flex: 4,
+              child: Padding(padding: const EdgeInsets.symmetric(vertical: 4), child: chart),
+            ),
+          ],
+        ],
+      );
+    }
+    final head = Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
         Expanded(
-          flex: 3,
           child: Column(
-            mainAxisAlignment: MainAxisAlignment.end,
-            crossAxisAlignment: CrossAxisAlignment.end,
-            children: [for (final d in detail) Label(d, size: 12)],
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              CardTitle(title, color),
+              const SizedBox(height: 5),
+              FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: Alignment.centerLeft,
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.baseline,
+                  textBaseline: TextBaseline.alphabetic,
+                  children: [
+                    Text(value, style: _big(cell.h >= 3 ? 40 : 30)),
+                    if (sub != null) ...[
+                      const SizedBox(width: 8),
+                      Text(sub!, style: monoStyle.copyWith(fontSize: 11, color: color.withValues(alpha: 0.85))),
+                    ],
+                  ],
+                ),
+              ),
+            ],
           ),
         ),
-    ]);
-    if (size == SizeClass.s || wide && chart == null) return head;
-    return Column(children: [
-      Expanded(flex: 4, child: head),
-      if (chart != null) ...[const SizedBox(height: 4), Expanded(flex: 4, child: chart!)],
-      if (below != null) ...[const SizedBox(height: 4), below!],
-    ]);
+        if (tag != null) Tag(tag!, tagColor ?? color),
+      ],
+    );
+    final under = body ?? chart;
+    if (under == null || cell.size == SizeClass.s) return head;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        head,
+        const SizedBox(height: 8),
+        Expanded(child: under),
+      ],
+    );
+  }
+}
+
+/// A small mono footnote line: left and right text.
+class _Foot extends StatelessWidget {
+  const _Foot(this.left, [this.right]);
+  final String left;
+  final String? right;
+
+  @override
+  Widget build(BuildContext context) {
+    const style = TextStyle(fontFamily: mono, fontSize: 10, color: Color(0x80FFFFFF), height: 1.2);
+    return Row(
+      children: [
+        Expanded(
+          child: Text(left, maxLines: 1, overflow: TextOverflow.ellipsis, style: style),
+        ),
+        if (right != null) Text(right!, style: style.copyWith(color: const Color(0xBFFFFFFF))),
+      ],
+    );
   }
 }
 
@@ -79,20 +179,28 @@ class CpuWidget extends StatelessWidget {
           builder: (context, _) {
             final mhz = d['mhz'];
             final cores = (d['cores'] as List?)?.cast<num>() ?? const [];
-            final temp = _cpuTemp(temps.value);
-            final showCores = cell.flag('showCores') && cell.size >= SizeClass.l && cores.isNotEmpty;
-            return _Meter(
+            final chart = cell.settings['showChart'] != false
+                ? Spark([(hud.topics.history('cpu'), cpuColor)], max: 100)
+                : null;
+            final showCores = cell.flag('showCores') && cell.h >= 2 && cores.isNotEmpty;
+            return _Card(
               cell: cell,
-              title: 'CPU',
+              title: cell.h == 1 ? 'CPU Load' : 'CPU',
+              color: cpuColor,
               value: pct(d['total']),
-              detail: [
-                if (mhz is num && mhz > 0) '${(mhz / 1000).toStringAsFixed(2)} GHz',
-                ?temp,
-              ],
-              chart: cell.settings['showChart'] != false
-                  ? Spark([(hud.topics.history('cpu'), cpuColor)], max: 100)
+              sub: mhz is num && mhz > 0 ? '${(mhz / 1000).toStringAsFixed(2)} GHz' : null,
+              tag: _cpuTemp(temps.value),
+              tagColor: upColor,
+              chart: chart,
+              body: showCores
+                  ? Row(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Expanded(flex: 3, child: _Cores(cores)),
+                        if (chart != null) ...[const SizedBox(width: 12), Expanded(flex: 2, child: chart)],
+                      ],
+                    )
                   : null,
-              below: showCores ? _Cores(cores) : null,
             );
           },
         ),
@@ -101,15 +209,13 @@ class CpuWidget extends StatelessWidget {
   }
 }
 
+/// One rounded bar per logical core (the mockup's "equalizer").
 class _Cores extends StatelessWidget {
   const _Cores(this.cores);
   final List<num> cores;
 
   @override
-  Widget build(BuildContext context) => SizedBox(
-        height: 22,
-        child: CustomPaint(painter: _CoresPainter(cores), size: Size.infinite),
-      );
+  Widget build(BuildContext context) => CustomPaint(painter: _CoresPainter(cores), size: Size.infinite);
 }
 
 class _CoresPainter extends CustomPainter {
@@ -119,15 +225,19 @@ class _CoresPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final n = cores.length;
-    const gap = 2.0;
+    final gap = n > 16 ? 2.0 : 4.0;
     final w = (size.width - gap * (n - 1)) / n;
-    final back = Paint()..color = const Color(0xFF242B33);
-    final fore = Paint()..color = cpuColor;
+    final r = Radius.circular(w.clamp(0, 6) / 2);
+    final back = Paint()..color = const Color(0x12FFFFFF);
     for (var i = 0; i < n; i++) {
       final x = i * (w + gap);
-      canvas.drawRect(Rect.fromLTWH(x, 0, w, size.height), back);
-      final h = size.height * (cores[i].clamp(0, 100) / 100);
-      canvas.drawRect(Rect.fromLTWH(x, size.height - h, w, h), fore);
+      canvas.drawRRect(RRect.fromRectAndRadius(Rect.fromLTWH(x, 0, w, size.height), r), back);
+      final load = cores[i].clamp(0, 100) / 100;
+      final h = (size.height * load).clamp(2.0, size.height);
+      canvas.drawRRect(
+        RRect.fromRectAndRadius(Rect.fromLTWH(x, size.height - h, w, h), r),
+        Paint()..color = cpuColor.withValues(alpha: 0.45 + 0.55 * load),
+      );
     }
   }
 
@@ -146,13 +256,29 @@ class MemoryWidget extends StatelessWidget {
       child: TopicView(
         topic: 'memory',
         label: 'Memory',
-        builder: (context, d) => _Meter(
-          cell: cell,
-          title: 'Memory',
-          value: pct(d['pct']),
-          detail: ['${mb(d['used'])} of', mb(d['total'])],
-          chart: cell.settings['showChart'] != false ? Spark([(hud.topics.history('memory'), memColor)], max: 100) : null,
-        ),
+        builder: (context, d) {
+          final used = num0(d['used']), total = num0(d['total']);
+          final chart = cell.settings['showChart'] != false
+              ? Spark([(hud.topics.history('memory'), memColor)], max: 100)
+              : null;
+          return _Card(
+            cell: cell,
+            title: cell.h == 1 ? 'Memory' : 'RAM & Memory',
+            color: memColor,
+            value: pct(d['pct']),
+            sub: '${gb(used)} / ${gb(total)} GB',
+            chart: chart,
+            body: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                if (chart != null) ...[Expanded(child: chart), const SizedBox(height: 8)] else const Spacer(),
+                Bar(total > 0 ? used / total : 0, color: memColor),
+                const SizedBox(height: 5),
+                _Foot('Used ${gb(used)} GB', 'Free ${gb(total - used)} GB'),
+              ],
+            ),
+          );
+        },
       ),
     );
   }
@@ -171,20 +297,35 @@ class GpuWidget extends StatelessWidget {
         label: 'GPU',
         builder: (context, d) {
           final nv = (d['nv'] as List?)?.cast<Map<String, dynamic>>();
-          final extras = <String>[];
-          if (cell.settings['showExtras'] != false && nv != null && nv.isNotEmpty) {
-            final g = nv.first;
-            if (g['temp'] is num) extras.add('${(g['temp'] as num).round()}°C');
-            if (g['power'] is num) extras.add('${(g['power'] as num).round()} W');
-            if (g['fan'] is num) extras.add('fan ${(g['fan'] as num).round()}%');
-          }
-          final memUsed = nv != null && nv.isNotEmpty && nv.first['used'] is num ? nv.first['used'] : d['ded'];
-          return _Meter(
+          final g = nv != null && nv.isNotEmpty ? nv.first : null;
+          final extras = cell.settings['showExtras'] != false && g != null;
+          final memUsed = g != null && g['used'] is num ? g['used'] : d['ded'];
+          final chart = cell.settings['showChart'] != false
+              ? Spark([(hud.topics.history('gpu'), gpuColor)], max: 100)
+              : null;
+          final foot = [
+            if (extras && g['power'] is num) '${(g['power'] as num).round()} W',
+            if (extras && g['fan'] is num) 'fan ${(g['fan'] as num).round()}%',
+          ];
+          return _Card(
             cell: cell,
             title: 'GPU',
+            color: gpuColor,
             value: pct(d['load']),
-            detail: [if (memUsed is num && memUsed > 0) mb(memUsed), ...extras],
-            chart: cell.settings['showChart'] != false ? Spark([(hud.topics.history('gpu'), gpuColor)], max: 100) : null,
+            sub: memUsed is num && memUsed > 0 ? '${mb(memUsed)} VRAM' : null,
+            tag: extras && g['temp'] is num ? '${(g['temp'] as num).round()}°C' : null,
+            tagColor: upColor,
+            chart: chart,
+            body: foot.isEmpty || chart == null
+                ? null
+                : Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Expanded(child: chart),
+                      const SizedBox(height: 6),
+                      _Foot(foot.join('  ·  ')),
+                    ],
+                  ),
           );
         },
       ),
@@ -208,26 +349,32 @@ class TemperaturesWidget extends StatelessWidget {
           listenable: gpu,
           builder: (context, _) {
             final rows = _pick(t, gpu.value);
-            if (rows.isEmpty) {
-              return const NoData(label: 'No sensors (LibreHardwareMonitor not running)');
-            }
+            if (rows.isEmpty) return const NoData(label: 'No temperature sensors');
             final warn = cell.number('warnAbove', 85).toDouble();
             if (cell.size == SizeClass.xs) {
               final (_, c) = rows.first;
-              return Fit('${c.round()}°', style: TextStyle(color: heat(c, warn), fontSize: 60), align: Alignment.center);
+              return Fit(
+                '${c.round()}°',
+                style: _big(60).copyWith(color: heat(c, warn)),
+                align: Alignment.center,
+              );
             }
             return Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Label('Temperatures', color: dimText, size: 12),
-                const SizedBox(height: 2),
+                const CardTitle('Temperatures', upColor),
+                const SizedBox(height: 4),
                 for (final (name, c) in rows.take(cell.h * 3))
                   Expanded(
-                    child: Row(children: [
-                      Expanded(child: Label(name, size: 13)),
-                      Text('${c.round()}°C',
-                          style: TextStyle(color: heat(c, warn), fontSize: 14, fontWeight: FontWeight.w600)),
-                    ]),
+                    child: Row(
+                      children: [
+                        Expanded(child: Label(name, size: 13)),
+                        Text(
+                          '${c.round()}°C',
+                          style: monoStyle.copyWith(color: heat(c, warn), fontSize: 13, fontWeight: FontWeight.w600),
+                        ),
+                      ],
+                    ),
                   ),
               ],
             );
@@ -276,6 +423,7 @@ class TemperaturesWidget extends StatelessWidget {
   }
 }
 
+/// Storage: read and write speed, then the system drive's space (more drives on taller cards).
 class DisksWidget extends StatelessWidget {
   const DisksWidget(this.cell, {super.key});
   final Cell cell;
@@ -285,40 +433,83 @@ class DisksWidget extends StatelessWidget {
     return Tile(
       child: TopicView(
         topic: 'disks',
-        label: 'Disks',
+        label: 'Storage',
         builder: (context, d) {
           final pick = (cell.settings['drives'] as List?)?.cast<String>() ?? const [];
-          final drives = ((d['drives'] as List?)?.cast<Map<String, dynamic>>() ?? const [])
-              .where((x) => pick.isEmpty || pick.any((p) => '${x['mount']}'.toUpperCase().startsWith(p.toUpperCase())))
-              .toList();
+          final drives =
+              ((d['drives'] as List?)?.cast<Map<String, dynamic>>() ?? const [])
+                  .where(
+                    (x) => pick.isEmpty || pick.any((p) => '${x['mount']}'.toUpperCase().startsWith(p.toUpperCase())),
+                  )
+                  .toList()
+                ..sort((a, b) {
+                  // The system drive (C:) first, then by letter.
+                  final ma = '${a['mount']}'.toUpperCase(), mb = '${b['mount']}'.toUpperCase();
+                  if (ma.startsWith('C') != mb.startsWith('C')) return ma.startsWith('C') ? -1 : 1;
+                  return ma.compareTo(mb);
+                });
           var read = 0.0, write = 0.0;
           for (final io in (d['io'] as List?)?.cast<Map<String, dynamic>>() ?? const []) {
             read += num0(io['read']);
             write += num0(io['write']);
           }
-          final shown = drives.take(cell.h <= 1 ? 1 : cell.h * 2).toList();
-          return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Row(children: [
-              const Label('Disks', color: dimText, size: 12),
-              const Spacer(),
-              Label('R ${rate(read)}  W ${rate(write)}', size: 11),
-            ]),
-            for (final x in shown)
-              Expanded(
-                child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-                  Row(children: [
-                    Label('${x['mount']}'.replaceAll(r'\', ''), color: Colors.white, size: 13),
-                    const Spacer(),
-                    Label('${num0(x['used']).round()} / ${num0(x['total']).round()} GB', size: 12),
-                  ]),
-                  const SizedBox(height: 3),
-                  Bar(num0(x['total']) > 0 ? num0(x['used']) / num0(x['total']) : 0, color: memColor),
-                ]),
+          final speeds = Text.rich(
+            TextSpan(
+              children: [
+                const TextSpan(text: 'R  '),
+                TextSpan(
+                  text: rate(read),
+                  style: const TextStyle(color: diskColor),
+                ),
+                const TextSpan(text: '    W  '),
+                TextSpan(
+                  text: rate(write),
+                  style: const TextStyle(color: fuchsiaColor),
+                ),
+              ],
+            ),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: monoStyle.copyWith(fontSize: cell.h >= 2 ? 13 : 11, fontWeight: FontWeight.w600),
+          );
+          final shown = drives.take(cell.h <= 1 ? 1 : cell.h).toList();
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
+                children: [
+                  const Expanded(child: CardTitle('Storage', diskColor)),
+                  if (cell.h >= 2 && drives.length > 1) Tag('${drives.length} drives', diskColor),
+                ],
               ),
-          ]);
+              SizedBox(height: cell.h >= 2 ? 6 : 3),
+              speeds,
+              const Spacer(),
+              for (final x in shown) ...[
+                Bar(num0(x['total']) > 0 ? num0(x['used']) / num0(x['total']) : 0, color: diskColor, to: fuchsiaColor),
+                const SizedBox(height: 4),
+                _Foot(
+                  '${_driveName(x)} · ${_size(x['used'])} / ${_size(x['total'])}',
+                  num0(x['total']) > 0 ? '${(num0(x['used']) / num0(x['total']) * 100).round()}%' : null,
+                ),
+                if (x != shown.last) const SizedBox(height: 8),
+              ],
+            ],
+          );
         },
       ),
     );
+  }
+
+  static String _driveName(Map<String, dynamic> x) {
+    final m = '${x['mount']}'.replaceAll(r'\', '');
+    return m.toUpperCase().startsWith('C') ? 'System ($m)' : m;
+  }
+
+  /// GB → "684 GB" / "1.0 TB".
+  static String _size(Object? v) {
+    final g = num0(v);
+    return g >= 1000 ? '${(g / 1024).toStringAsFixed(1)} TB' : '${g.round()} GB';
   }
 }
 
@@ -335,26 +526,86 @@ class NetworkWidget extends StatelessWidget {
         label: 'Network',
         builder: (context, d) {
           final ip = cell.settings['showIp'] != false ? d['ip'] as String? : null;
-          final speeds = Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Expanded(child: Fit('↓ ${rate(d['down'])}', style: const TextStyle(color: downColor, fontSize: 40))),
-            Expanded(child: Fit('↑ ${rate(d['up'])}', style: const TextStyle(color: upColor, fontSize: 40))),
-          ]);
-          if (cell.size < SizeClass.m) return speeds;
-          return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Row(children: [
-              const Label('Network', color: dimText, size: 12),
-              const Spacer(),
-              if (ip != null) Label(ip, size: 11),
-            ]),
-            Expanded(flex: 3, child: speeds),
-            if (cell.settings['showChart'] != false) ...[
-              const SizedBox(height: 4),
-              Expanded(
-                flex: 3,
-                child: Spark([(hud.topics.history('down'), downColor), (hud.topics.history('up'), upColor)]),
+          final chart = cell.settings['showChart'] != false
+              ? Spark([(hud.topics.history('down'), downColor), (hud.topics.history('up'), netUpColor)])
+              : null;
+          final big = cell.h >= 2;
+          final speeds = FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerLeft,
+            child: Text.rich(
+              TextSpan(
+                children: [
+                  TextSpan(
+                    text: '↓ ${rate(d['down'])}',
+                    style: const TextStyle(color: downColor),
+                  ),
+                  const TextSpan(text: '    '),
+                  TextSpan(
+                    text: '↑ ${rate(d['up'])}',
+                    style: const TextStyle(color: netUpColor),
+                  ),
+                ],
               ),
+              style: monoStyle.copyWith(fontSize: big ? 18 : 13, fontWeight: FontWeight.w600),
+            ),
+          );
+          if (cell.size == SizeClass.xs) {
+            return Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Fit('↓ ${rate(d['down'])}', style: monoStyle.copyWith(color: downColor, fontSize: 30)),
+                Fit('↑ ${rate(d['up'])}', style: monoStyle.copyWith(color: netUpColor, fontSize: 30)),
+              ],
+            );
+          }
+          final title = Row(
+            children: [
+              const CardTitle('Network', downColor),
+              if (ip != null) ...[
+                const SizedBox(width: 8),
+                Flexible(
+                  child: Text(
+                    ip,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: monoStyle.copyWith(fontSize: 10, color: const Color(0x66FFFFFF)),
+                  ),
+                ),
+              ],
             ],
-          ]);
+          );
+          if (!big) {
+            return Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Expanded(
+                  flex: 5,
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [title, const SizedBox(height: 6), speeds],
+                  ),
+                ),
+                if (chart != null && cell.w >= 3) ...[
+                  const SizedBox(width: 10),
+                  Expanded(
+                    flex: 4,
+                    child: Padding(padding: const EdgeInsets.symmetric(vertical: 4), child: chart),
+                  ),
+                ],
+              ],
+            );
+          }
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              title,
+              const SizedBox(height: 6),
+              speeds,
+              if (chart != null) ...[const SizedBox(height: 8), Expanded(child: chart)],
+            ],
+          );
         },
       ),
     );
@@ -381,21 +632,23 @@ class BatteryWidget extends StatelessWidget {
           final p = num0(d['pct']);
           final plugged = d['plugged'] == true;
           final left = d['secsLeft'];
-          final color = plugged ? okColor : (p <= 20 ? warnColor : Colors.white);
-          final icon = Icon(plugged ? Icons.battery_charging_full : Icons.battery_std, color: color);
-          if (cell.size == SizeClass.xs) {
-            return Column(children: [
-              Expanded(child: FittedBox(child: icon)),
-              Expanded(child: Fit(pct(p), style: TextStyle(color: color, fontSize: 40), align: Alignment.center)),
-            ]);
-          }
-          return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Row(children: [const Label('Battery', color: dimText, size: 12), const Spacer(), icon]),
-            Expanded(child: Fit(pct(p), style: TextStyle(color: color, fontSize: 60))),
-            Bar(p / 100, color: color),
-            const SizedBox(height: 4),
-            Label(plugged ? 'Plugged in' : (left is num ? '${_hm(left)} left' : 'On battery'), size: 12),
-          ]);
+          final color = plugged ? okColor : (p <= 20 ? warnColor : (p <= 35 ? upColor : okColor));
+          return _Card(
+            cell: cell,
+            title: 'Battery',
+            color: color,
+            value: pct(p),
+            tag: plugged ? 'charging' : null,
+            body: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                const Spacer(),
+                Bar(p / 100, color: color),
+                const SizedBox(height: 5),
+                _Foot(plugged ? 'Plugged in' : (left is num ? '${_hm(left)} left' : 'On battery')),
+              ],
+            ),
+          );
         },
       ),
     );

@@ -73,8 +73,16 @@ while that machine is off; the change reaches it through the phone ([CONNECTION.
 - Any number of screens in each part. The editor can add, rename, duplicate, reorder and delete them and set a
   background colour.
 - The phone swipes between them; dots at the bottom show which one is on screen.
-- An optional thin **top bar** shows the selected machine and connection (`● Desktop · Wi-Fi`); it can be hidden per
-  screen. The main way to switch machines is the switcher on Home.
+- An optional **top bar** of pills (2026-12-11), switched on per screen:
+  - on a screen with a clock: weather (place, condition, temperature), the Full Clock / Now Playing toggle (only while
+    music plays), the selected computer (tap: a list of the paired computers to pick from; "2 on" when more than one
+    is on), the phone's battery, settings;
+  - on other screens: "● Laptop • Processes" (tap: the same computer list), the battery and settings.
+- **Now Playing** (Home's clock, size L and up): when the computer starts playing, the clock shrinks and a big player
+  (album picture, title, artist, progress, controls, volume) fills the lower half; 2 minutes after the music stops
+  the clock fills the screen again. A tap on the toggle wins until the music next starts or stops. Phone settings:
+  "When music plays" (default) or "Only when I tap" (`data/home_mode.dart`).
+- Look: the app's near-black with two soft glows (screens with the default `#000000` background), glass cards.
 - One screen is **home**: the phone returns to it after a set time without touches (optional).
 
 ### Pre-built screens
@@ -83,9 +91,9 @@ Created on first start:
 
 | Screen | Kind | Contents | Can be… |
 |---|---|---|---|
-| **Home** | Shared | **Clock** (large), **Machine switcher** under it, **Weather**, **Music** | edited freely, deleted (the switcher can be placed elsewhere) |
-| **Processes** | Shared | **Process list** (most of the screen) + CPU and Memory summary | edited, **hidden but not deleted**, **reset to default** |
-| **Resources** | Per machine | CPU, Memory, GPU, Temperatures, Disks, Network (+ Battery on the laptop) | edited, hidden, reset; each machine resets to its own defaults |
+| **Home** | Shared | Top bar + one screen-filling 12-hour **Clock** (date "EEEE, MMM d"); the player appears under it while music plays | edited freely, deleted |
+| **Processes** | Shared | Top bar, **CPU** and **Memory** one-row cards with charts, **Process list** under them (search, CPU / RAM / A–Z) | edited, **hidden but not deleted**, **reset to default** |
+| **Resources** | Per machine | Top bar and four cards: **CPU** (cores and chart), **Memory** (chart, used/free), **Storage** (read/write, a bar per drive), **Network** (down/up chart). GPU, Temperatures and Battery are in the widget list | edited, hidden, reset |
 
 ## 6. The layout document
 

@@ -172,7 +172,7 @@ comes every 15 s when nothing else is sent. Unknown topics → `400`; more than 
 | `volume` | `level` (0–100), `muted`, `device` (default output's name). Sent on change |
 
 Media and volume are event-driven: Windows callbacks wake the topic, so changes arrive at once. `GET /api/media/art?id=`
-→ JPEG ≤ 300 px (the id is a hash of title, artist and album; the last 4 pictures are kept). Media controls answer
+→ JPEG ≤ 300 px (the id is a hash of the picture itself; the last 4 pictures are kept). The picture is read again on every change and 2, 5, 10 and 20 s after a new song: Chrome (Spotify on the web) first gives its own logo and the cover later, without an event. Media controls answer
 `{ok}` with `200`, or `409` when there is no session or the app refused. `POST /api/volume` answers with the new
 state. `GET /api/capabilities` → `{gpu, gpus, cores, battery, drives, sensors: {available, list}, media, volume}`
 (phase 3 moves it into the machine's layout section).

@@ -74,4 +74,5 @@ cd app; flutter test                            # app tests
 
 Some solutions were worked out by reading [PhoneBox](https://github.com/ersinkoc/phonebox) (MIT); HUD's code is its
 own. The zip bundles `adb` from Google's Android SDK platform-tools (licence in `tools\adb\NOTICE.txt`) and
-GridStack.js (MIT).
+GridStack.js (MIT). The phone app bundles the Inter and JetBrains Mono fonts (SIL Open Font License 1.1, texts in
+`app/assets/fonts/`).

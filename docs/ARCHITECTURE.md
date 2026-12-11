@@ -187,16 +187,20 @@ hud/
 │   │   │                            computers, sealed)
 │   │   ├── layout/                  layout_store.dart (cache, merge, shared + machine screens), layout_sync.dart,
 │   │   │                            widget_registry.dart, size_class.dart
-│   │   ├── data/                    topics.dart (patches, 60-point histories), weather.dart
-│   │   ├── widgets/                 common.dart, registry.dart, clock, switcher, weather_tile, music,
-│   │   │                            process_list, resources (CPU, Memory, GPU, Temperatures, Disks, Network, Battery)
-│   │   └── ui/                      hud_page.dart (PageView), screen_view.dart (grid), settings_page.dart,
-│   │                                pair_page.dart
+│   │   ├── data/                    topics.dart (patches, 60-point histories), weather.dart, home_mode.dart (Full
+│   │   │                            Clock / Now Playing), phone_status.dart (the phone's battery)
+│   │   ├── widgets/                 common.dart (look: colours, glass card, pills, charts), registry.dart, clock,
+│   │   │                            now_playing, switcher, weather_tile, music, process_list, resources (CPU,
+│   │   │                            Memory, GPU, Temperatures, Disks, Network, Battery)
+│   │   └── ui/                      hud_page.dart (PageView), screen_view.dart (grid, glows), top_bar.dart,
+│   │                                settings_page.dart, pair_page.dart
+│   ├── assets/fonts/                Inter and JetBrains Mono, subset (SIL OFL, licences next to them)
 │   ├── test/                        layout_test.dart (merge rules as the agent, size classes, patches)
 │   └── android/app/src/main/kotlin/.../MainActivity.kt   keep screen on, app folder, MulticastLock, sealed keys
 └── scripts/
     ├── setup-dev.ps1                laptop: .venv + pip install
     ├── build-agent.ps1              HUD.exe + bundled adb → dist/HUD-<version>.zip
+    ├── make_icons.py                the icon: Android launcher sizes, editor/tray/HUD.exe icon.png
     ├── bench-agent.ps1              5-minute load test against the PERFORMANCE budgets
     ├── install-agent.ps1            shipped in the zip
     ├── uninstall-agent.ps1          shipped in the zip

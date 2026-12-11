@@ -1,5 +1,5 @@
 // The few things done in MainActivity.kt: the app's private folder (caches live there, SECURITY §10), the window's
-// brightness for night dim, the sealed key store (Android Keystore), the Wi-Fi multicast lock and the device name.
+// brightness for night dim, the phone's battery, the sealed key store (Android Keystore), the Wi-Fi multicast lock and the device name.
 
 import 'package:flutter/services.dart';
 
@@ -21,3 +21,9 @@ Future<void> setMulticast(bool on) => _channel.invokeMethod<void>('multicast', o
 
 /// The name the computer lists this phone under ("HUAWEI Y6 Prime 2018").
 Future<String> deviceName() async => (await _channel.invokeMethod<String>('deviceName')) ?? 'Phone';
+
+/// The phone's battery: (percent 0–100 or -1, charging).
+Future<(int, bool)> battery() async {
+  final m = await _channel.invokeMapMethod<String, Object?>('battery');
+  return ((m?['percent'] as int?) ?? -1, m?['charging'] == true);
+}

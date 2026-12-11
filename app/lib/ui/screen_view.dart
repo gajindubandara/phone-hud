@@ -7,7 +7,7 @@ import '../layout/size_class.dart';
 import '../widgets/clock.dart' show parseColor;
 import '../widgets/common.dart';
 import '../widgets/registry.dart';
-import '../widgets/switcher.dart';
+import 'top_bar.dart';
 
 /// The widgets of [screen] that show in this orientation, with their placements.
 Iterable<(Section, Map<String, dynamic>)> placed(Section screen, bool landscape) sync* {
@@ -29,39 +29,88 @@ class ScreenView extends StatelessWidget {
     final hud = Hud.of(context);
     final grid = landscape ? landscapeGrid : portraitGrid;
     final topBar = screen['showTopBar'] == true;
+    final bg = '${screen['background'] ?? '#000000'}'.toUpperCase();
+    final plain = bg == '#000000'; // the default: the mockup's near-black with two soft glows
+    final hasClock = placed(screen, landscape).any((e) => e.$1['type'] == 'clock');
     return ColoredBox(
-      color: parseColor('${screen['background'] ?? '#000000'}'),
-      child: Padding(
-        padding: const EdgeInsets.all(gap / 2),
-        child: Column(children: [
-          if (topBar)
-            const SizedBox(
-              height: 26,
-              child: SwitcherWidget(Cell('top-bar', {'showConnection': true, 'whenOne': 'status'}, 4, 1)),
-            ),
-          Expanded(
-            child: LayoutBuilder(builder: (context, box) {
-              final cw = box.maxWidth / grid.cols, ch = box.maxHeight / grid.rows;
-              return Stack(children: [
-                for (final (w, p) in placed(screen, landscape))
-                  Positioned(
-                    key: ValueKey(w['id']),
-                    left: (p['x'] as num) * cw + gap / 2,
-                    top: (p['y'] as num) * ch + gap / 2,
-                    width: (p['w'] as num) * cw - gap,
-                    height: (p['h'] as num) * ch - gap,
-                    child: RepaintBoundary(
-                      child: buildHudWidget(
-                        '${w['type']}',
-                        Cell('${w['id']}', hud.registry.settingsOf(w), (p['w'] as num).toInt(), (p['h'] as num).toInt()),
-                      ),
-                    ),
+      color: plain ? bgColor : parseColor(bg),
+      child: Stack(
+        children: [
+          if (plain) const Positioned.fill(child: _Glows()),
+          Padding(
+            padding: const EdgeInsets.all(gap / 2),
+            child: Column(
+              children: [
+                if (topBar)
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(gap / 2, gap / 2, gap / 2, gap),
+                    child: SizedBox(height: 30, child: TopBar(hasClock: hasClock, title: '${screen['name'] ?? ''}')),
                   ),
-              ]);
-            }),
+                Expanded(
+                  child: LayoutBuilder(
+                    builder: (context, box) {
+                      final cw = box.maxWidth / grid.cols, ch = box.maxHeight / grid.rows;
+                      return Stack(
+                        children: [
+                          for (final (w, p) in placed(screen, landscape))
+                            Positioned(
+                              key: ValueKey(w['id']),
+                              left: (p['x'] as num) * cw + gap / 2,
+                              top: (p['y'] as num) * ch + gap / 2,
+                              width: (p['w'] as num) * cw - gap,
+                              height: (p['h'] as num) * ch - gap,
+                              child: RepaintBoundary(
+                                child: buildHudWidget(
+                                  '${w['type']}',
+                                  Cell(
+                                    '${w['id']}',
+                                    hud.registry.settingsOf(w),
+                                    (p['w'] as num).toInt(),
+                                    (p['h'] as num).toInt(),
+                                  ),
+                                ),
+                              ),
+                            ),
+                        ],
+                      );
+                    },
+                  ),
+                ),
+              ],
+            ),
           ),
-        ]),
+        ],
       ),
     );
   }
+}
+
+/// Two large soft lights behind the widgets (indigo top left, emerald bottom right): plain radial gradients, painted
+/// once in their own layer. The mockup blurs coloured circles, which would cost the phone's GPU every frame.
+class _Glows extends StatelessWidget {
+  const _Glows();
+
+  @override
+  Widget build(BuildContext context) => const RepaintBoundary(
+    child: Stack(
+      clipBehavior: Clip.hardEdge,
+      children: [
+        Positioned(left: -160, top: -190, width: 460, height: 460, child: _Glow(Color(0x2E6366F1))),
+        Positioned(right: -170, bottom: -210, width: 500, height: 500, child: _Glow(Color(0x2410B981))),
+      ],
+    ),
+  );
+}
+
+class _Glow extends StatelessWidget {
+  const _Glow(this.color);
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) => DecoratedBox(
+    decoration: BoxDecoration(
+      shape: BoxShape.circle,
+      gradient: RadialGradient(colors: [color, color.withValues(alpha: 0)], stops: const [0.15, 1]),
+    ),
+  );
 }

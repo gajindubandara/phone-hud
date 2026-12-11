@@ -6,19 +6,12 @@ from typing import Callable
 
 
 def _icon_image():
-    from PIL import Image, ImageDraw
+    """HUD's icon (drawn by scripts/make_icons.py), the same file the editor page uses."""
+    from pathlib import Path
 
-    size = 64
-    img = Image.new("RGBA", (size, size), (0, 0, 0, 0))
-    d = ImageDraw.Draw(img)
-    d.rounded_rectangle((2, 2, size - 3, size - 3), radius=14, fill=(14, 17, 23, 255), outline=(79, 195, 247, 255),
-                        width=4)
-    # A simple "H": two bars and a crossbar.
-    c = (79, 195, 247, 255)
-    d.rectangle((18, 16, 25, 47), fill=c)
-    d.rectangle((38, 16, 45, 47), fill=c)
-    d.rectangle((18, 28, 45, 35), fill=c)
-    return img
+    from PIL import Image
+
+    return Image.open(Path(__file__).parent / "editor" / "icon.png").convert("RGBA")
 
 
 class Tray:

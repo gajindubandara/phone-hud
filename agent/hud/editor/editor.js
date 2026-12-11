@@ -4,6 +4,14 @@
 
 const TOKEN = document.querySelector('meta[name="hud-token"]').content;
 const GRID = { portrait: { cols: 4, rows: 8 }, landscape: { cols: 8, rows: 4 } };
+/** Each widget's colour, as on the phone (one colour per kind of data). */
+const TYPE_COLOR = {
+  clock: '#ffffff', 'machine-switcher': '#34d399', weather: '#fcd34d', music: '#c084fc', 'process-list': '#38bdf8',
+  cpu: '#38bdf8', memory: '#34d399', gpu: '#818cf8', temperatures: '#fcd34d', disks: '#c084fc', network: '#22d3ee',
+  battery: '#34d399',
+};
+/** The phone's top bar: 30 + 12 px of a 360 × 720 screen (ui/screen_view.dart). */
+const TOP_BAR = 42 / 360;
 const MAX_UNDO = 40;
 const MANY_WIDGETS = 12;
 
@@ -337,14 +345,21 @@ function renderGrid() {
   const size = frameSize();
   frame.style.width = `${size.w}px`;
   frame.style.height = `${size.h}px`;
-  frame.style.background = s.background;
+  const plain = (s.background || '#000000').toUpperCase() === '#000000'; // the app's near-black with its glows
+  frame.style.background = plain ? '' : s.background;
+  frame.classList.toggle('glows', plain);
+  // The top bar takes the same share of the screen as on the phone; the grid gets the rest.
+  const barH = s.showTopBar ? Math.round(size.h * TOP_BAR * (o === 'landscape' ? 1 : 0.5)) : 0;
+  if (barH) frame.append(topBarPreview(s, o, barH));
+  const gridH = size.h - barH;
+  S.cell = { w: size.w / cols, h: gridH / rows }; // px, for the previews' text sizes
   const el = h('div', { class: 'grid-stack' });
   el.style.setProperty('--cw', `${size.w / cols}px`);
-  el.style.setProperty('--ch', `${size.h / rows}px`);
+  el.style.setProperty('--ch', `${gridH / rows}px`);
   frame.append(el);
 
   const grid = GridStack.init({
-    column: cols, minRow: rows, maxRow: rows, cellHeight: size.h / rows, margin: 3, float: true, animate: false,
+    column: cols, minRow: rows, maxRow: rows, cellHeight: gridH / rows, margin: 3, float: true, animate: false,
     acceptWidgets: true, resizable: { handles: 'e,se,s,sw,w' },
   }, el);
   S.grid = grid;
@@ -411,31 +426,80 @@ function installRenderer() {
   };
 }
 
-/** A small stand-in for the widget, with sample data, by size class. */
+/** The phone's top bar, drawn small: weather, computer, battery and settings (or the monitor header on screens without
+ *  a clock), as ui/top_bar.dart shows it. */
+function topBarPreview(s, o, barH) {
+  const clock = s.widgets.some((w) => w.type === 'clock' && w[o]);
+  const machine = S.editing !== 'shared' ? S.doc.machines[S.editing]?.name
+    : Object.values(S.doc.machines)[0]?.name || 'Computer';
+  const pill = (...kids) => h('span', { class: 'pill' }, ...kids);
+  const kids = clock
+    ? [pill('☁ ', h('b', { text: '25°' })), h('span', { class: 'grow' }),
+      pill('💻 ', h('b', { text: machine }), h('span', { class: 'dot' })), pill(h('b', { text: '87%' })), pill('⚙')]
+    : [pill(h('span', { class: 'dot' }), h('b', { text: `${machine}  •  ${s.name}` })), h('span', { class: 'grow' }),
+      pill(h('b', { text: '87%' })), pill('⚙')];
+  const bar = h('div', { class: 'topbar' }, ...kids);
+  bar.style.height = `${barH}px`;
+  return bar;
+}
+
+/** A small stand-in for the widget, with sample data, by size class: a glass card with its coloured title. */
 function preview(type, w, hh, settings) {
   const spec = S.byType[type];
   if (!spec) return h('div', { class: 'prev unknown' }, h('div', { class: 'v', text: `Unknown widget "${type}"` }));
   const sc = sizeClass(w, hh);
   const big = sc === 'XS' ? 14 : sc === 'S' ? 18 : sc === 'M' ? 24 : sc === 'L' ? 32 : 44;
+  const h12 = settings.hour24 === false;
   const sample = {
-    clock: [settings.hour24 === false ? '9:41 PM' : '21:41', settings.showDate === false ? '' : 'Thu 10 December'],
-    'machine-switcher': ['● Laptop · USB', ''],
+    clock: [h12 ? '9:41' : '21:41', settings.showDate === false ? '' : 'Thursday, Dec 10'],
+    'machine-switcher': ['● Laptop', 'USB'],
     weather: ['☁ 21°', 'Partly cloudy · H 28° L 21°'],
     music: ['▶ Song title', 'Artist'],
-    'process-list': ['≣ chrome.exe  2.1%', 'Code.exe · svchost.exe ×95 …'],
-    cpu: ['23%', '3.1 GHz'],
-    memory: ['61%', '9.5 GB of 15.6 GB'],
+    'process-list': ['chrome.exe  6.9%', 'Code.exe ×18 · svchost.exe ×99'],
+    cpu: ['23%', '3.10 GHz'],
+    memory: ['61%', '9.5 / 15.6 GB'],
     gpu: ['8%', settings.showExtras === false ? '' : '54°C · 35 W'],
     temperatures: ['54°C', 'CPU · GPU · Disk'],
-    disks: ['C: 56%', 'R 1 MB/s · W 2 MB/s'],
+    disks: ['C: 56%', 'R 1 MB/s  W 2 MB/s'],
     network: ['↓ 1.2 MB/s', '↑ 64 KB/s'],
     battery: ['87%', 'Plugged in'],
   }[type] || [spec.name, ''];
   const v = h('div', { class: 'v', text: sample[0] });
-  v.style.fontSize = `${big}px`;
-  return h('div', { class: 'prev' },
-    h('div', { class: 't', text: `${spec.name} · ${w}×${hh} ${sc}` }), v,
+  if (type === 'clock') {
+    v.style.fontSize = `${Math.round(big * 1.8)}px`;
+    if (h12 && sc !== 'XS') v.append(h('small', { text: ' AM', style: 'font-size:.3em;font-weight:700;opacity:.75' }));
+    return h('div', { class: 'prev clock' },
+      sc === 'XS' || sc === 'S' ? null : h('div', { class: 's', text: sample[1] }), v);
+  }
+  const px = S.cell ? S.cell.h * hh - 6 : 200; // the card's height in px
+  if (type === 'process-list') {
+    const rows = [['chrome.exe', 6.9], ['Code.exe', 5.7], ['MsMpEng.exe', 5.3], ['System', 2.5], ['dwm.exe', 1.1],
+      ['svchost.exe', 0.9], ['explorer.exe', 0.6], ['Teams.exe', 0.4], ['audiodg.exe', 0.3], ['HUD.exe', 0.1]];
+    const n = Math.max(1, Math.floor((px - 52) / 22));
+    const card = h('div', { class: 'prev' },
+      h('div', { class: 't' }, spec.name, h('span', { text: `  ${w}×${hh} ${sc}` })),
+      h('div', { class: 'search', text: '⌕  Search process…' }),
+      h('div', { class: 'rows' }, ...rows.slice(0, n).map(([name, cpu]) => h('div', { class: 'r' },
+        h('span', { class: 'n', text: name }), h('i', { style: `--f:${Math.min(1, cpu / 25)}` }),
+        h('span', { class: 'p', text: `${cpu.toFixed(1)}%` })))));
+    card.style.setProperty('--c', TYPE_COLOR[type] || '');
+    return card;
+  }
+  if (hh === 1 && w >= 2) {
+    // One row high: the title over the number, the detail beside it (as on the phone).
+    v.style.fontSize = `${Math.max(12, Math.min(24, px - 36))}px`;
+    const card = h('div', { class: 'prev short' },
+      h('div', { class: 't' }, spec.name, h('span', { text: `  ${w}×${hh} ${sc}` })),
+      h('div', { class: 'line' }, v, w >= 3 ? h('span', { class: 's', text: sample[1] }) : null));
+    card.style.setProperty('--c', TYPE_COLOR[type] || '');
+    return card;
+  }
+  v.style.fontSize = `${Math.max(12, Math.min(big, (px - 40) * 0.6))}px`;
+  const card = h('div', { class: 'prev' },
+    h('div', { class: 't' }, spec.name, h('span', { text: `  ${w}×${hh} ${sc}` })), v,
     sc === 'XS' || sc === 'S' ? null : h('div', { class: 's', text: sample[1] }));
+  card.style.setProperty('--c', TYPE_COLOR[type] || '');
+  return card;
 }
 
 // --- the inspector -------------------------------------------------------------------------------------------------
@@ -673,6 +737,7 @@ function buildPalette() {
     for (const w of list) {
       const item = h('div', { class: 'grid-stack-item palette-item', 'data-type': w.type, title: `${w.name}: drag onto the phone or click` },
         h('div', { class: 'grid-stack-item-content', text: w.name }));
+      item.style.setProperty('--c', TYPE_COLOR[w.type] || '');
       item.addEventListener('click', () => addWidget(w.type));
       box.append(item);
     }

@@ -92,7 +92,7 @@ Details: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 | Screen editor | Web page served by the agent, only reachable from the computer itself; GridStack.js. Opens in its own window (Edge app mode: no address bar, own taskbar entry; costs HUD nothing; 2026-12-11), else a browser tab | AGENT |
 | Grid | 4 × 8 cells portrait, 8 × 4 landscape; separate placement per orientation | SCREENS-AND-WIDGETS |
 | Screens | **Shared** screens + **per-machine** screens in one layout document; the phone shows the shared ones plus the selected machine's own | SCREENS-AND-WIDGETS |
-| Machine choice | One machine on → used automatically. Both on → **machine switcher on Home** (under the clock) appears; plugging in USB selects that machine | CONNECTION |
+| Machine choice | One machine on → used automatically. Both on → the top bar's computer pill shows "2 on"; tapping it lists the paired computers to pick from (the Machine switcher widget still exists for screens without a top bar); plugging in USB selects that machine | CONNECTION |
 | Layout storage and sync | One `layout.json` held by both agents and the phone; each section has a revision; the phone carries newer sections between the machines | CONNECTION |
 | Pre-built screens | Home (shared), Processes (shared), Resources (per machine); the last two can be hidden and reset, not deleted | SCREENS-AND-WIDGETS |
 | Widgets | Shared registry `widgets.json`; size classes XS–XL; 12 widgets in version 1 | SCREENS-AND-WIDGETS |
@@ -102,6 +102,9 @@ Details: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 | Phone app packages | Only `http`, `crypto` (SHA-256 for the pin) and Material; settings, app folder, keep-screen-on, night dim and **key storage (Android Keystore, instead of `flutter_secure_storage`, 2026-12-10)** in a few lines of own code; charts with `CustomPainter` | ARCHITECTURE |
 | Security | 6-digit pairing code, then a per-phone key; HTTPS with a pinned self-signed certificate; pairing only when opened; editor on a separate `127.0.0.1` port | SECURITY |
 | Performance | Hard budgets: agent ≤ 0.1 % CPU / 60 MB idle, ≤ 0.5 % / 80 MB in use; zip ≤ 45 MB; APK ≤ 16 MB (CPU and RAM matter most); 60 fps on the Huawei; checked every phase | PERFORMANCE |
+| Look (2026-12-11) | The user's mockup: near-black with two soft glows, glass cards, pills, Inter + JetBrains Mono (bundled in the app, about 530 KB), one colour per kind of data; no blur and no always-running animations (CPU first); the editor uses the same look with Windows' own fonts | SCREENS-AND-WIDGETS §5, PERFORMANCE |
+| Home and music (2026-12-11) | Home is one big 12-hour clock under a top bar (weather, computer picker, phone battery, settings). When the computer starts playing, Home switches by itself to **Now Playing** (smaller clock, big player) and back 2 minutes after the music stops; the Full Clock / Now Playing toggle shows only while music plays | SCREENS-AND-WIDGETS §5 |
+| Icon (2026-12-11) | A gauge (sky → emerald) on a dark tile, drawn by `scripts/make_icons.py` for the Android launcher (legacy + adaptive) and `HUD.exe`, the tray and the editor | — |
 | Project folder | `d:\Projects\Personal\hud`; reference: `d:\Projects\Personal\phonebox` | CLAUDE.md |
 
 ## 5. Risks and how to handle them

@@ -1,6 +1,9 @@
 package dev.hud.hud
 
 import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
+import android.os.BatteryManager
 import android.net.wifi.WifiManager
 import android.os.Build
 import android.os.Bundle
@@ -41,6 +44,18 @@ class MainActivity : FlutterActivity() {
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "hud/platform").setMethodCallHandler { call, result ->
             when (call.method) {
                 "filesDir" -> result.success(filesDir.absolutePath)
+                // The phone's battery for the top bar: Android's last battery broadcast (no receiver kept).
+                "battery" -> {
+                    val i = registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
+                    val level = i?.getIntExtra(BatteryManager.EXTRA_LEVEL, -1) ?: -1
+                    val scale = i?.getIntExtra(BatteryManager.EXTRA_SCALE, 100) ?: 100
+                    val status = i?.getIntExtra(BatteryManager.EXTRA_STATUS, -1) ?: -1
+                    result.success(mapOf(
+                        "percent" to if (level < 0 || scale <= 0) -1 else level * 100 / scale,
+                        "charging" to (status == BatteryManager.BATTERY_STATUS_CHARGING ||
+                                       status == BatteryManager.BATTERY_STATUS_FULL),
+                    ))
+                }
                 // Night dim: this window's brightness, 0.0–1.0, or a negative value for the system's own.
                 "setBrightness" -> {
                     val v = (call.arguments as? Double) ?: -1.0

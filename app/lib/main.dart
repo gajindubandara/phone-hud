@@ -8,6 +8,8 @@ import 'prefs.dart';
 
 import 'connection/link.dart';
 import 'connection/secrets.dart';
+import 'data/home_mode.dart';
+import 'data/phone_status.dart';
 import 'data/topics.dart';
 import 'data/weather.dart';
 import 'frame_stats.dart';
@@ -25,6 +27,7 @@ Future<void> main() async {
       await (Prefs.load(), WidgetRegistry.load(), layout.load(), weather.load(), Secrets.load()).wait;
   final topics = Topics();
   final link = Link(prefs, layout, topics, paired);
+  homeMode.attach(topics, link);
   startFrameStats();
   runApp(HudApp(link: link, topics: topics, layout: layout, weather: weather, registry: registry));
 }
@@ -91,6 +94,7 @@ class _HudAppState extends State<HudApp> with WidgetsBindingObserver {
     _fullScreen();
     widget.link.resume();
     widget.weather.resume();
+    phoneStatus.resume();
     _checkDim();
     _dimTimer?.cancel();
     _dimTimer = Timer.periodic(const Duration(minutes: 1), (_) => _checkDim());
@@ -99,6 +103,7 @@ class _HudAppState extends State<HudApp> with WidgetsBindingObserver {
   void _pause() {
     widget.link.pause();
     widget.weather.pause();
+    phoneStatus.pause();
     _dimTimer?.cancel();
   }
 
@@ -153,9 +158,26 @@ class _HudAppState extends State<HudApp> with WidgetsBindingObserver {
         debugShowCheckedModeBanner: false,
         theme: ThemeData(
           brightness: Brightness.dark,
-          colorSchemeSeed: cpuColor,
-          scaffoldBackgroundColor: Colors.black,
+          colorSchemeSeed: memColor,
+          fontFamily: 'Inter',
+          scaffoldBackgroundColor: bgColor,
           splashFactory: NoSplash.splashFactory,
+          // Dialogs, snack bars and buttons in the mockup's look: dark glass, white primary buttons.
+          dialogTheme: const DialogThemeData(
+            backgroundColor: Color(0xFF0E1014),
+            shape: RoundedRectangleBorder(borderRadius: tileRadius, side: BorderSide(color: glassBorder)),
+          ),
+          snackBarTheme: const SnackBarThemeData(
+            backgroundColor: Color(0xFF15181D),
+            contentTextStyle: TextStyle(color: Colors.white, fontFamily: 'Inter'),
+            behavior: SnackBarBehavior.floating,
+          ),
+          filledButtonTheme: FilledButtonThemeData(
+            style: FilledButton.styleFrom(backgroundColor: Colors.white, foregroundColor: Colors.black),
+          ),
+          textButtonTheme: TextButtonThemeData(style: TextButton.styleFrom(foregroundColor: softText)),
+          appBarTheme: const AppBarTheme(backgroundColor: bgColor, surfaceTintColor: Colors.transparent),
+          dividerColor: glassBorder,
         ),
         home: const HudPage(),
       ),

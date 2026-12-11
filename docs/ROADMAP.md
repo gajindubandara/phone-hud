@@ -262,6 +262,11 @@ Left for the desktop: Smart App Control, `install-agent.ps1`, pairing, the real 
 | Versions | agent and app now 0.8.0 (1.0.0 when version 1 is finished) |
 | Firewall | ✗ → fixed: Windows' "Allow access?" prompt had added rules opening `HUD.exe` and its `adb.exe` on **Public** networks. The install script now removes them, blocks `HUD.exe` on Public/Domain and HUD's `adb` everywhere (SECURITY §9); laptop re-installed, only HUD's 4 rules left |
 
+**Redesign (2026-12-11), from the user's mockup:** phone Home (top bar, big clock, automatic Now Playing with a big
+player), Processes and Resources in card style, Settings, the computer picker, the editor in the same look, a new
+icon for both apps; album pictures from Chrome (Spotify on the web) fixed. Checked on the Huawei and the laptop;
+105 agent tests, 12 app tests.
+
 ## Backlog
 
 - Widgets from SCREENS-AND-WIDGETS §7.2, one at a time

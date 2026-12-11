@@ -23,39 +23,33 @@ def _widget(registry: dict[str, dict[str, Any]], wid: str, wtype: str, portrait:
 
 
 def home(registry) -> Screen:
-    return Screen(id="home", name="Home", widgets=[
-        _widget(registry, "home-clock", "clock", (0, 0, 4, 3), (0, 0, 5, 3)),
-        _widget(registry, "home-switcher", "machine-switcher", (0, 3, 4, 1), (0, 3, 5, 1)),
-        _widget(registry, "home-weather", "weather", (0, 4, 4, 2), (5, 0, 3, 2)),
-        _widget(registry, "home-music", "music", (0, 6, 4, 2), (5, 2, 3, 2)),
+    """The user's mockup (2026-12-11): the top bar (weather, Full Clock / Now Playing, computer, battery, settings)
+    over a screen-filling 12-hour clock, which makes room for the music bar only while the computer plays."""
+    clock = dict(hour24=False, dateFormat="EEEE, MMM d")
+    return Screen(id="home", name="Home", showTopBar=True, widgets=[
+        _widget(registry, "home-clock", "clock", (0, 0, 4, 8), (0, 0, 8, 4), **clock),
     ])
 
 
 def processes(registry) -> Screen:
-    return Screen(id="processes", name="Processes", builtIn="processes", widgets=[
-        _widget(registry, "proc-list", "process-list", (0, 0, 4, 6), (0, 0, 6, 4)),
-        _widget(registry, "proc-cpu", "cpu", (0, 6, 2, 2), (6, 0, 2, 2), showCores=False),
-        _widget(registry, "proc-memory", "memory", (2, 6, 2, 2), (6, 2, 2, 2)),
+    """The mockup's task monitor: CPU and memory cards with their charts over the process list."""
+    return Screen(id="processes", name="Processes", builtIn="processes", showTopBar=True, widgets=[
+        _widget(registry, "proc-cpu", "cpu", (0, 0, 4, 1), (0, 0, 4, 1), showCores=False),
+        _widget(registry, "proc-memory", "memory", (0, 1, 4, 1), (4, 0, 4, 1)),
+        _widget(registry, "proc-list", "process-list", (0, 2, 4, 6), (0, 1, 8, 3)),
     ])
 
 
 def resources(registry, machine_id: str, caps: Capabilities) -> Screen:
-    """This machine's Resources screen: a Battery tile only on machines with a battery."""
-    widgets = [
-        _widget(registry, "res-cpu", "cpu", (0, 0, 4, 2), (0, 0, 4, 2)),
-        _widget(registry, "res-memory", "memory", (0, 2, 2, 2), (4, 0, 2, 2)),
-        _widget(registry, "res-gpu", "gpu", (2, 2, 2, 2), (6, 0, 2, 2)),
-        _widget(registry, "res-temps", "temperatures", (0, 4, 2, 2), (0, 2, 2, 2)),
-        _widget(registry, "res-disks", "disks", (2, 4, 2, 2), (2, 2, 2, 2)),
-    ]
-    if caps.battery:
-        widgets += [
-            _widget(registry, "res-network", "network", (0, 6, 2, 2), (4, 2, 2, 2)),
-            _widget(registry, "res-battery", "battery", (2, 6, 2, 2), (6, 2, 2, 2)),
-        ]
-    else:
-        widgets.append(_widget(registry, "res-network", "network", (0, 6, 4, 2), (4, 2, 4, 2)))
-    return Screen(id=f"res-{machine_id}", name="Resources", builtIn="resources", widgets=widgets)
+    """This machine's Resources screen, the mockup's four cards: CPU (with its cores), memory, storage, network.
+    GPU, temperatures and battery are in the editor's widget list for whoever wants them."""
+    del caps  # the same four cards on every machine
+    return Screen(id=f"res-{machine_id}", name="Resources", builtIn="resources", showTopBar=True, widgets=[
+        _widget(registry, "res-cpu", "cpu", (0, 0, 4, 2), (0, 0, 4, 2), showCores=True),
+        _widget(registry, "res-memory", "memory", (0, 2, 4, 2), (4, 0, 4, 2)),
+        _widget(registry, "res-disks", "disks", (0, 4, 4, 2), (0, 2, 4, 2)),
+        _widget(registry, "res-network", "network", (0, 6, 4, 2), (4, 2, 4, 2)),
+    ])
 
 
 def shared_section(registry) -> SharedSection:

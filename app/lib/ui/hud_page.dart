@@ -62,7 +62,7 @@ class _HudPageState extends State<HudPage> {
   Widget build(BuildContext context) {
     final hud = Hud.of(context);
     return Scaffold(
-      backgroundColor: Colors.black,
+      backgroundColor: bgColor,
       resizeToAvoidBottomInset: false, // the keyboard covers the screen instead of squeezing it
       body: Listener(
         onPointerDown: (_) => _touched(),
@@ -136,6 +136,8 @@ class _HudPageState extends State<HudPage> {
 
   Set<String> _topicsOf(Hud hud, Section screen, bool landscape) => {
         for (final (w, _) in placed(screen, landscape)) ...hud.registry.topicsOf('${w['type']}'),
+        // A clock watches the music, to switch to Now Playing when it starts (data/home_mode.dart).
+        if (placed(screen, landscape).any((e) => e.$1['type'] == 'clock')) ...['media', 'volume'],
       };
 
   Widget _waiting(Hud hud) {

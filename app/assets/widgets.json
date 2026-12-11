@@ -25,7 +25,8 @@
         { "key": "seconds", "label": "Seconds", "type": "bool", "default": true },
         { "key": "showDate", "label": "Date", "type": "bool", "default": true },
         { "key": "dateFormat", "label": "Date format", "type": "choice", "default": "EEE d MMMM",
-          "options": ["EEE d MMMM", "EEEE d MMMM", "d MMM yyyy", "yyyy-MM-dd", "dd/MM/yyyy", "MM/dd/yyyy"] },
+          "options": ["EEE d MMMM", "EEEE d MMMM", "EEEE, MMM d", "d MMM yyyy", "yyyy-MM-dd", "dd/MM/yyyy",
+                      "MM/dd/yyyy"] },
         { "key": "color", "label": "Colour", "type": "color", "default": "#FFFFFF" },
         { "key": "font", "label": "Font", "type": "choice", "default": "plain", "options": ["plain", "digital"] }
       ]

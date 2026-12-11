@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../connection/link.dart';
 import '../connection/secrets.dart';
+import '../data/home_mode.dart';
 import '../data/topics.dart';
 import '../widgets/common.dart';
 import 'pair_page.dart';
@@ -55,106 +56,316 @@ class _SettingsPageState extends State<SettingsPage> {
     final hud = Hud.of(context);
     final link = hud.link;
     return Scaffold(
-      appBar: AppBar(title: const Text('HUD settings')),
-      body: ListenableBuilder(
-        listenable: Listenable.merge([link, hud.layout]),
-        builder: (context, _) => ListView(padding: const EdgeInsets.all(16), children: [
-          const Text('Computers', style: TextStyle(color: softText)),
-          for (final m in link.paired.values)
-            ListTile(
-              contentPadding: EdgeInsets.zero,
-              leading: Icon(Icons.circle, size: 14, color: link.via(m.id) != null ? okColor : dimText),
-              title: Text(m.name + (m.id == link.machineId ? ' (selected)' : '')),
-              subtitle: Text('Check code ${checkCode(m.fingerprint)}'
-                  '${link.via(m.id) == null ? '' : ' · ${link.via(m.id)}'}'),
-              trailing: IconButton(
-                  tooltip: 'Forget', icon: const Icon(Icons.link_off), onPressed: () => _forget(link, m)),
-            ),
-          if (link.paired.isEmpty)
-            const Padding(
-              padding: EdgeInsets.symmetric(vertical: 8),
-              child: Text('None paired yet.', style: TextStyle(color: dimText)),
-            ),
-          Align(
-            alignment: Alignment.centerLeft,
-            child: FilledButton.tonal(
-              onPressed: () =>
-                  Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const PairPage())),
-              child: const Text('Pair with a computer'),
-            ),
+      body: SafeArea(
+        child: ListenableBuilder(
+          listenable: Listenable.merge([link, hud.layout]),
+          builder: (context, _) => LayoutBuilder(
+            builder: (context, box) {
+              final two = box.maxWidth >= 600; // landscape: two columns of cards
+              final left = [_computers(link, hud), _display(link)];
+              final right = [_connection(link, hud), _advancedCard(link)];
+              Widget column(List<Widget> cards) => Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  for (final c in cards) ...[c, const SizedBox(height: 10)],
+                ],
+              );
+              return Column(
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(12, 10, 12, 6),
+                    child: Row(
+                      children: [
+                        Pill(
+                          onTap: () => Navigator.of(context).pop(),
+                          child: const Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [Icon(Icons.arrow_back_rounded, size: 15), SizedBox(width: 6), Text('Back')],
+                          ),
+                        ),
+                        const Expanded(
+                          child: Text(
+                            'HUD settings',
+                            textAlign: TextAlign.center,
+                            style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: Color(0xBFFFFFFF)),
+                          ),
+                        ),
+                        const SizedBox(width: 70),
+                      ],
+                    ),
+                  ),
+                  Expanded(
+                    child: SingleChildScrollView(
+                      padding: const EdgeInsets.fromLTRB(12, 4, 12, 12),
+                      child: two
+                          ? Row(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Expanded(child: column(left)),
+                                const SizedBox(width: 10),
+                                Expanded(child: column(right)),
+                              ],
+                            )
+                          : column([...left, ...right]),
+                    ),
+                  ),
+                ],
+              );
+            },
           ),
-          const SizedBox(height: 20),
-          const Text('Rotation', style: TextStyle(color: softText)),
-          const SizedBox(height: 6),
-          SegmentedButton<String>(
-            showSelectedIcon: false,
-            segments: [
-              for (final e in rotationChoices.entries) ButtonSegment(value: e.key, label: Text(e.value)),
-            ],
-            selected: {link.rotation},
-            onSelectionChanged: (s) => link.setRotation(s.first),
-          ),
-          const SizedBox(height: 24),
-          const Text('Connection', style: TextStyle(color: softText)),
-          const SizedBox(height: 6),
-          _info('State', switch ((link.problem, link.state)) {
-            (LinkProblem.notPaired, _) => 'Not paired',
-            (LinkProblem.identityChanged, _) => 'Identity changed: pair again',
-            (_, LinkState.online) => 'Connected',
-            (_, LinkState.connecting) => 'Connecting…',
-            (_, LinkState.offline) => 'Not connected',
-          }),
-          _info('Computer', link.machineId == null ? '—' : hud.layout.machineName(link.machineId)),
-          _info('Versions', 'app ${Link.appVersion}'
-              '${link.agentVersion == null ? '' : ' · HUD on the computer ${link.agentVersion}'}'),
-          if (link.agentOld)
-            const Padding(
-              padding: EdgeInsets.only(bottom: 8),
-              child: Text('HUD on this computer is older than the app: install the new HUD zip there.',
-                  style: TextStyle(color: warnColor)),
-            ),
-          if (link.lastError != null && !link.online) _info('Last problem', link.lastError!),
-          _info('Shared screens revision', '${hud.layout.shared?['revision'] ?? '—'}'),
-          const SizedBox(height: 16),
-          TextButton(
-            onPressed: () => setState(() => _advanced = !_advanced),
-            child: Text(_advanced ? 'Hide advanced' : 'Advanced'),
-          ),
-          if (_advanced) ...[
-            const Text('Computer address', style: TextStyle(color: softText)),
-            Row(children: [
-              Expanded(
-                child: TextField(
-                  controller: _address,
-                  decoration: const InputDecoration(hintText: '192.168.1.20:47801'),
-                  keyboardType: TextInputType.url,
-                ),
-              ),
-              const SizedBox(width: 12),
-              FilledButton(
-                onPressed: () {
-                  FocusScope.of(context).unfocus();
-                  link.setManualAddress(_address.text);
-                },
-                child: const Text('Use'),
-              ),
-            ]),
-            const SizedBox(height: 6),
-            const Text(
-                'Only if the computer isn\'t found by itself (some routers block discovery). The USB cable and the '
-                'last address are always tried first.',
-                style: TextStyle(color: dimText, fontSize: 12)),
-          ],
-        ]),
+        ),
       ),
     );
   }
 
-  Widget _info(String k, String v) => Padding(
-        padding: const EdgeInsets.symmetric(vertical: 3),
-        child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          SizedBox(width: 170, child: Text(k, style: const TextStyle(color: dimText))),
-          Expanded(child: Text(v)),
-        ]),
-      );
+  Widget _computers(Link link, Hud hud) => _Card(
+    title: 'Computers',
+    trailing: link.paired.isEmpty
+        ? null
+        : Container(
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+            decoration: BoxDecoration(color: const Color(0x2634D399), borderRadius: BorderRadius.circular(10)),
+            child: Text(
+              '${link.paired.length} paired',
+              style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w600, color: okColor),
+            ),
+          ),
+    children: [
+      for (final m in link.paired.values)
+        Padding(
+          padding: const EdgeInsets.symmetric(vertical: 4),
+          child: Row(
+            children: [
+              Dot(link.via(m.id) != null ? okColor : dimText, size: 7),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      m.name,
+                      style: TextStyle(fontWeight: m.id == link.machineId ? FontWeight.w600 : FontWeight.w500),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      'Check code ${checkCode(m.fingerprint)}'
+                      '${link.via(m.id) == null ? ' · off' : ' · ${link.via(m.id)}'}',
+                      style: monoStyle.copyWith(fontSize: 10, color: dimText),
+                    ),
+                  ],
+                ),
+              ),
+              if (m.id == link.machineId)
+                const Padding(
+                  padding: EdgeInsets.only(right: 4),
+                  child: Icon(Icons.check_rounded, size: 18, color: memColor),
+                ),
+              IconButton(
+                tooltip: 'Forget',
+                visualDensity: VisualDensity.compact,
+                iconSize: 18,
+                color: dimText,
+                icon: const Icon(Icons.link_off_rounded),
+                onPressed: () => _forget(link, m),
+              ),
+            ],
+          ),
+        ),
+      if (link.paired.isEmpty)
+        const Padding(
+          padding: EdgeInsets.symmetric(vertical: 6),
+          child: Text('None paired yet.', style: TextStyle(color: dimText)),
+        ),
+      const SizedBox(height: 8),
+      Align(
+        alignment: Alignment.centerLeft,
+        child: Pill(
+          selected: true,
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+          onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const PairPage())),
+          child: const Text('Pair a computer', style: TextStyle(fontWeight: FontWeight.w600)),
+        ),
+      ),
+    ],
+  );
+
+  Widget _display(Link link) => _Card(
+    title: 'Display',
+    children: [
+      const _Caption('Rotation'),
+      Segmented<String>(
+        size: 12,
+        items: [for (final e in rotationChoices.entries) (e.key, e.value, Colors.white)],
+        value: link.rotation,
+        onChanged: link.setRotation,
+      ),
+      const SizedBox(height: 12),
+      const _Caption('Now Playing'),
+      ListenableBuilder(
+        listenable: homeMode,
+        builder: (context, _) => Segmented<bool>(
+          size: 12,
+          items: const [(true, 'When music plays', Colors.white), (false, 'Only when I tap', Colors.white)],
+          value: homeMode.automatic,
+          onChanged: homeMode.setAutomatic,
+        ),
+      ),
+      const SizedBox(height: 6),
+      const Text(
+        'Home switches to the big player when the computer starts playing, and back to the full clock after it stops.',
+        style: TextStyle(color: dimText, fontSize: 11),
+      ),
+    ],
+  );
+
+  Widget _connection(Link link, Hud hud) => _Card(
+    title: 'Connection',
+    trailing: Dot(link.online ? okColor : (link.state == LinkState.connecting ? upColor : dimText), size: 7),
+    children: [
+      _info('State', switch ((link.problem, link.state)) {
+        (LinkProblem.notPaired, _) => 'Not paired',
+        (LinkProblem.identityChanged, _) => 'Identity changed: pair again',
+        (_, LinkState.online) => 'Connected${link.viaUsb ? ' by USB' : ' by Wi-Fi'}',
+        (_, LinkState.connecting) => 'Connecting…',
+        (_, LinkState.offline) => 'Not connected',
+      }),
+      _info('Computer', link.machineId == null ? '—' : hud.layout.machineName(link.machineId)),
+      _info('App', Link.appVersion, mono: true),
+      _info('HUD on computer', link.agentVersion ?? '—', mono: true),
+      if (link.agentOld)
+        const Padding(
+          padding: EdgeInsets.only(top: 4, bottom: 4),
+          child: Text(
+            'HUD on this computer is older than the app: install the new HUD zip there.',
+            style: TextStyle(color: warnColor, fontSize: 12),
+          ),
+        ),
+      if (link.lastError != null && !link.online) _info('Last problem', link.lastError!),
+      _info('Screens revision', '${hud.layout.shared?['revision'] ?? '—'}', mono: true),
+    ],
+  );
+
+  Widget _advancedCard(Link link) => _Card(
+    title: 'Advanced',
+    trailing: GestureDetector(
+      onTap: () => setState(() => _advanced = !_advanced),
+      child: Icon(_advanced ? Icons.expand_less_rounded : Icons.expand_more_rounded, size: 20, color: dimText),
+    ),
+    onTap: _advanced ? null : () => setState(() => _advanced = true),
+    children: [
+      if (!_advanced)
+        const Text(
+          'Computer address, for networks that block discovery',
+          style: TextStyle(color: dimText, fontSize: 12),
+        )
+      else ...[
+        const _Caption('Computer address'),
+        Row(
+          children: [
+            Expanded(
+              child: Container(
+                height: 36,
+                padding: const EdgeInsets.symmetric(horizontal: 10),
+                decoration: BoxDecoration(
+                  color: const Color(0x0FFFFFFF),
+                  borderRadius: BorderRadius.circular(9),
+                  border: Border.all(color: glassBorder),
+                ),
+                child: TextField(
+                  controller: _address,
+                  cursorColor: memColor,
+                  style: monoStyle.copyWith(fontSize: 13, color: Colors.white),
+                  decoration: const InputDecoration(
+                    isDense: true,
+                    border: InputBorder.none,
+                    hintText: '192.168.1.20:47801',
+                    hintStyle: TextStyle(color: dimText),
+                    contentPadding: EdgeInsets.symmetric(vertical: 10),
+                  ),
+                  keyboardType: TextInputType.url,
+                ),
+              ),
+            ),
+            const SizedBox(width: 8),
+            Pill(
+              selected: true,
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
+              onTap: () {
+                FocusScope.of(context).unfocus();
+                link.setManualAddress(_address.text);
+              },
+              child: const Text('Use', style: TextStyle(fontWeight: FontWeight.w600)),
+            ),
+          ],
+        ),
+        const SizedBox(height: 6),
+        const Text(
+          'Only if the computer isn\'t found by itself (some routers block discovery). The USB cable and the '
+          'last address are always tried first.',
+          style: TextStyle(color: dimText, fontSize: 11),
+        ),
+      ],
+    ],
+  );
+
+  Widget _info(String k, String v, {bool mono = false}) => Padding(
+    padding: const EdgeInsets.symmetric(vertical: 3),
+    child: Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        SizedBox(
+          width: 130,
+          child: Text(k, style: const TextStyle(color: dimText, fontSize: 12)),
+        ),
+        Expanded(child: Text(v, style: mono ? monoStyle.copyWith(fontSize: 12) : const TextStyle(fontSize: 13))),
+      ],
+    ),
+  );
+}
+
+/// A settings card: the mockup's glass box with a title line.
+class _Card extends StatelessWidget {
+  const _Card({required this.title, required this.children, this.trailing, this.onTap});
+  final String title;
+  final List<Widget> children;
+  final Widget? trailing;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) => GestureDetector(
+    behavior: HitTestBehavior.opaque,
+    onTap: onTap,
+    child: Tile(
+      padding: const EdgeInsets.fromLTRB(14, 12, 14, 14),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Text(title, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
+              ),
+              ?trailing,
+            ],
+          ),
+          const SizedBox(height: 10),
+          ...children,
+        ],
+      ),
+    ),
+  );
+}
+
+class _Caption extends StatelessWidget {
+  const _Caption(this.text);
+  final String text;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.only(bottom: 6),
+    child: Text(
+      text.toUpperCase(),
+      style: const TextStyle(fontSize: 10, color: dimText, fontWeight: FontWeight.w600, letterSpacing: 1),
+    ),
+  );
 }

@@ -147,6 +147,15 @@ class Link extends ChangeNotifier {
     unawaited(connect());
   }
 
+  /// Home's clock makes room for the music bar while the computer plays ("Now Playing", the default) or not ("Full
+  /// Clock"): this phone's choice, kept.
+  bool get nowPlaying => prefs.getString('homeMode') != 'clock';
+
+  Future<void> setNowPlaying(bool on) async {
+    await prefs.setString('homeMode', on ? 'music' : 'clock');
+    notifyListeners();
+  }
+
   /// This phone's rotation choice: `layout` (as set in the editor), `auto`, `portrait` or `landscape`.
   String get rotation => prefs.getString('rotation') ?? 'layout';
 

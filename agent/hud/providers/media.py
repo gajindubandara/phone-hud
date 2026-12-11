@@ -18,8 +18,9 @@ from typing import Any
 log = logging.getLogger(__name__)
 
 ART_MAX_PX = 300  # PERFORMANCE §2: album pictures resized to ≤ 300 px
-ART_KEEP = 4
-GRACE_S = 3.0  # how long a playing app may vanish before the phone switches to another session  # pictures kept in memory (the current song and a few before it)
+ART_KEEP = 4  # pictures kept in memory (the current song and a few before it)
+ART_RECHECK_S = (2.0, 5.0, 10.0, 20.0)  # a new song's picture is read again then (web players send it late)
+GRACE_S = 3.0  # how long a playing app may vanish before the phone switches to another session
 
 _PLAYING = 4  # GlobalSystemMediaTransportControlsSessionPlaybackStatus.PLAYING
 
@@ -136,6 +137,7 @@ async def _read_art(thumb) -> bytes | None:
 
 class MediaSampler:
     wake: Any
+    recheck_at: list[float] = []  # when to read the song's picture again (see _load_props)
 
     async def open(self) -> None:
         self.mgr = await _manager()
@@ -145,6 +147,7 @@ class MediaSampler:
         self.props_dirty = True
         self.props: dict[str, Any] = {}
         self.art_id: str | None = None
+        self.recheck_at = []
         self.shown: dict[str, Any] | None = None  # the last reading sent
         self.playing_seen = 0.0  # when a session was last seen playing
         self.watch: list[tuple[Any, str, Any]] = []  # play/pause listeners on every session
@@ -197,31 +200,42 @@ class MediaSampler:
             self.props_dirty = True
 
     async def _load_props(self) -> None:
+        """The song and its picture. The picture is read again on every change and kept by its own hash, not the
+        song's: Chrome (Spotify and other web players) first gives its own logo and the cover a moment later, under
+        the same title. A song that just changed is read again at ART_RECHECK_S, as Chrome sends no event when the
+        cover arrives."""
         self.props_dirty = False
         p = await self.session.try_get_media_properties_async()
         title, artist, album = p.title or "", p.artist or "", p.album_title or ""
-        self.props = {"title": title, "artist": artist, "album": album}
+        song = {"title": title, "artist": artist, "album": album}
+        if song != self.props:
+            now = time.monotonic()
+            self.recheck_at = [now + t for t in ART_RECHECK_S]
+        self.props = song
         art_id = None
         if p.thumbnail is not None:
-            art_id = hashlib.sha1(f"{title}\x00{artist}\x00{album}".encode()).hexdigest()[:16]
-            if art_id not in ART:
-                try:
-                    data = await _read_art(p.thumbnail)
-                except Exception as e:
-                    log.info("album picture unavailable: %s", e)
-                    data = None
-                if data:
+            try:
+                data = await _read_art(p.thumbnail)
+            except Exception as e:
+                log.info("album picture unavailable: %s", e)
+                data = None
+            if data:
+                art_id = hashlib.sha1(data).hexdigest()[:16]
+                if art_id not in ART:
                     ART[art_id] = data
                     while len(ART) > ART_KEEP:
                         ART.popitem(last=False)
                 else:
-                    art_id = None
+                    ART.move_to_end(art_id)
         self.art_id = art_id
 
     async def sample(self) -> dict[str, Any]:
         """The reading, held for up to GRACE_S while a playing app's session briefly drops out: e.g. Chrome removes
         a web app's (Spotify PWA) session for under a second while the song changes, which would otherwise flash
         another session (Teams) on the phone."""
+        if self.recheck_at and time.monotonic() >= self.recheck_at[0]:
+            self.recheck_at.pop(0)
+            self.props_dirty = True
         out = await self._read()
         now = time.monotonic()
         prev = self.shown

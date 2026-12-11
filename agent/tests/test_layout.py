@@ -36,7 +36,7 @@ def test_defaults_pass_every_rule(battery):
     assert check(doc, REG) == []
     res = doc.machines[ME].screens[0]
     assert res.builtIn == "resources"
-    assert ("battery" in [w.type for w in res.widgets]) == battery
+    assert [w.type for w in res.widgets] == ["cpu", "memory", "disks", "network"]  # the mockup's four cards
 
 
 # --- the rules -----------------------------------------------------------------------------------------------------
@@ -49,7 +49,11 @@ def problems_after(change) -> list[str]:
 
 
 def home(doc):
-    return doc["shared"]["screens"][0]
+    return doc["shared"]["screens"][0]  # one clock
+
+
+def procs(doc):
+    return doc["shared"]["screens"][1]  # cpu, memory, process list
 
 
 def test_rule_inside_the_grid():
@@ -60,13 +64,13 @@ def test_rule_inside_the_grid():
 
 def test_rule_no_overlaps():
     def go(d):
-        home(d)["widgets"][1]["portrait"] = {"x": 0, "y": 2, "w": 4, "h": 1}  # into the clock
-    assert any('overlaps widget "home-clock"' in p for p in problems_after(go))
+        procs(d)["widgets"][1]["portrait"] = {"x": 0, "y": 3, "w": 4, "h": 1}  # into the process list
+    assert any("overlaps widget" in p and "proc-" in p for p in problems_after(go))
 
 
 def test_rule_sizes_within_min_max():
     def go(d):
-        home(d)["widgets"][1]["landscape"] = {"x": 0, "y": 3, "w": 1, "h": 1}  # switcher min is 2×1
+        home(d)["widgets"][0]["landscape"] = {"x": 0, "y": 3, "w": 1, "h": 1}  # clock min is 2×1
     assert any("outside 2×1" in p for p in problems_after(go))
 
 
@@ -76,7 +80,7 @@ def test_rule_known_types_and_settings():
         w[0]["settings"]["hour24"] = "yes"
         w[0]["settings"]["font"] = "comic"
         w[0]["settings"]["nope"] = 1
-        w[2]["type"] = "toaster"
+        procs(d)["widgets"][2]["type"] = "toaster"
     found = " | ".join(problems_after(go))
     assert 'setting "hour24" must be true or false' in found
     assert 'setting "font" must be one of plain, digital' in found
@@ -97,7 +101,7 @@ def test_rule_one_machine_slot_and_prebuilt_screens():
 
 def test_rule_hidden_orientation_is_fine():
     def go(d):
-        home(d)["widgets"][2]["landscape"] = None
+        procs(d)["widgets"][2]["landscape"] = None
     assert problems_after(go) == []
 
 
@@ -258,16 +262,16 @@ def test_screen_ids_must_stay_unique_across_sections(tmp_path):
 
 def test_new_machines_resources_follow_its_hardware(tmp_path):
     s = fresh(tmp_path)
-    types = lambda: [w["type"] for w in s.doc["machines"][ME]["screens"][0]["widgets"]]  # noqa: E731
-    assert "battery" not in types()  # hardware not known yet
+    screen = lambda st: st.doc["machines"][ME]["screens"][0]  # noqa: E731
     s.set_capabilities({"gpu": "intel", "battery": True})
-    assert "battery" in types()
+    assert s.doc["machines"][ME]["capabilities"]["battery"] is True
     assert check(Layout.model_validate(s.doc), REG) == []
     # Later capability changes never rebuild a screen the user may have edited.
-    s.doc["machines"][ME]["screens"][0]["name"] = "Mine"
+    screen(s)["name"] = "Mine"
+    screen(s)["widgets"].pop()
     s.set_capabilities({"gpu": "intel", "battery": False})
-    assert "battery" in types() and s.doc["machines"][ME]["screens"][0]["name"] == "Mine"
+    assert screen(s)["name"] == "Mine" and len(screen(s)["widgets"]) == 3
     # And on the next start (section already exists) nothing is rebuilt either.
     s2 = fresh(tmp_path)
     s2.set_capabilities({"gpu": "nvidia", "battery": False})
-    assert "battery" in [w["type"] for w in s2.doc["machines"][ME]["screens"][0]["widgets"]]
+    assert len(screen(s2)["widgets"]) == 3

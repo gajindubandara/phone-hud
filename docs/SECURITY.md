@@ -147,7 +147,8 @@ Limits: 5 wrong codes → pairing locked for 1 minute and the code is replaced; 
 
 ## 10. Phone app
 
-- Permissions: `INTERNET`, `ACCESS_NETWORK_STATE`, `CHANGE_WIFI_MULTICAST_STATE`. Nothing else.
+- Permissions: `INTERNET`, `ACCESS_NETWORK_STATE`, `CHANGE_WIFI_MULTICAST_STATE`. Nothing else (the top bar's battery
+  level comes from Android's battery broadcast, which needs no permission; 2026-12-11).
 - Keys and fingerprints sealed with an Android Keystore key (`MainActivity.kt`); layout and weather caches in the
   app's private folder.
 - `android:allowBackup="false"`, so keys don't go to cloud backups.
