@@ -47,6 +47,13 @@ class MainActivity : FlutterActivity(), SensorEventListener {
         override fun onReceive(c: Context, i: Intent) = overLockScreen(false)
     }
 
+    // The charger plugged in or out, told to Dart at once for the top bar's battery (only while HUD is on screen).
+    private val power = object : BroadcastReceiver() {
+        override fun onReceive(c: Context, i: Intent) {
+            channel?.invokeMethod("power", i.action == Intent.ACTION_POWER_CONNECTED)
+        }
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         // Only while this window is visible; Android drops it when HUD leaves the screen.
@@ -64,9 +71,14 @@ class MainActivity : FlutterActivity(), SensorEventListener {
         super.onResume()
         DarkOff.stop(this) // on screen again, by light or by hand
         listenLux(luxWanted)
+        registerReceiver(power, IntentFilter().apply {
+            addAction(Intent.ACTION_POWER_CONNECTED)
+            addAction(Intent.ACTION_POWER_DISCONNECTED)
+        })
     }
 
     override fun onPause() {
+        unregisterReceiver(power)
         listenLux(false)
         super.onPause()
     }
@@ -163,11 +175,10 @@ class MainActivity : FlutterActivity(), SensorEventListener {
                     val i = registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
                     val level = i?.getIntExtra(BatteryManager.EXTRA_LEVEL, -1) ?: -1
                     val scale = i?.getIntExtra(BatteryManager.EXTRA_SCALE, 100) ?: 100
-                    val status = i?.getIntExtra(BatteryManager.EXTRA_STATUS, -1) ?: -1
+                    val plugged = i?.getIntExtra(BatteryManager.EXTRA_PLUGGED, 0) ?: 0
                     result.success(mapOf(
                         "percent" to if (level < 0 || scale <= 0) -1 else level * 100 / scale,
-                        "charging" to (status == BatteryManager.BATTERY_STATUS_CHARGING ||
-                                       status == BatteryManager.BATTERY_STATUS_FULL),
+                        "charging" to (plugged != 0), // on the charger (also when full)
                     ))
                 }
                 // Night dim: this window's brightness, 0.0–1.0, or a negative value for the system's own.

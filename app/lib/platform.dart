@@ -41,12 +41,31 @@ Future<void> darkOffAsk() => _channel.invokeMethod<void>('darkOffAsk');
 /// permission.
 Future<bool> screenOff(double level) async => (await _channel.invokeMethod<bool>('screenOff', level)) ?? false;
 
-/// Calls from the Android side: light readings, and the screen woken by the light.
+/// Calls from the Android side: light readings, the screen woken by the light, the charger plugged in or out.
+void Function(double lux)? _lux;
+void Function()? _woke;
+void Function(bool plugged)? _power;
+
+void _listen() => _channel.setMethodCallHandler((call) async {
+  switch (call.method) {
+    case 'lux':
+      _lux?.call((call.arguments as num).toDouble());
+    case 'lightWake':
+      _woke?.call();
+    case 'power':
+      _power?.call(call.arguments == true);
+  }
+});
+
 void onLux(void Function(double lux) f, {required void Function() woke}) {
-  _channel.setMethodCallHandler((call) async {
-    if (call.method == 'lux') f((call.arguments as num).toDouble());
-    if (call.method == 'lightWake') woke();
-  });
+  _lux = f;
+  _woke = woke;
+  _listen();
+}
+
+void onPower(void Function(bool plugged) f) {
+  _power = f;
+  _listen();
 }
 
 /// Open Android's install screen for a checked update in files/updates. "permission" when HUD must first be allowed
