@@ -76,7 +76,7 @@ while that machine is off; the change reaches it through the phone ([CONNECTION.
 - An optional **top bar** of pills (2026-12-11), switched on per screen:
   - on a screen with a clock: weather (place, condition, temperature), the Full Clock / Now Playing toggle (only while
     music plays), the selected computer (tap: a list of the paired computers to pick from; "2 on" when more than one
-    is on), the phone's battery, settings;
+    is on), the phone's battery (green, red at ≤ 20 %, a bolt while charging), settings; in portrait the pills sit side by side at their smallest (weather as icon and temperature) so all fit at 360 dp (`test/top_bar_test.dart`);
   - on other screens: "● Laptop • Processes" (tap: the same computer list), the battery and settings.
   - Retrying a computer that is off is quiet (2026-12-11, the user's wish): "connecting" is never shown; the pill
     looks offline (grey dot) until the computer answers.

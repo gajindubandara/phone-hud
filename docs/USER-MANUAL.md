@@ -89,7 +89,7 @@ The phone shows live data within a second.
 **The top bar** (on Home):
 - the weather;
 - the computer you're looking at, with a switcher when two are on;
-- the phone's battery;
+- the phone's battery: green, red at 20 % or less, with a bolt while charging;
 - **⚙ Settings**.
 
 **Home changes by itself:**

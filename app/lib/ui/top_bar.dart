@@ -28,13 +28,16 @@ class TopBar extends StatelessWidget {
         final wide = box.maxWidth >= 560; // landscape: longer labels
         return ListenableBuilder(
           listenable: Listenable.merge([hud.link, hud.weather, hud.layout, phoneStatus, homeMode, appUpdate]),
-          // Weather on the left, the mode toggle in the middle, computer / battery / settings on the right; the two
-          // sides share what is left equally, so the toggle stays centred and long names are cut short.
+          // Landscape: weather on the left, the mode toggle near the middle, computer / battery / settings on the right
+          // (2 : 3 of what is left); long names are cut short. Portrait: everything side by side (_narrow).
           builder: (context, _) => !hasClock
               ? _monitor(context, hud, wide)
+              : !wide
+              ? _narrow(context, hud)
               : Row(
                   children: [
                     Expanded(
+                      flex: 2,
                       child: Align(
                         alignment: Alignment.centerLeft,
                         child: _WeatherPill(hud.weather, wide: wide),
@@ -45,7 +48,9 @@ class TopBar extends StatelessWidget {
                       _ModePill(hud.link, wide: wide),
                       const SizedBox(width: 6),
                     ],
+                    // The right side holds more (computer, battery, Update, settings), so it gets more room.
                     Expanded(
+                      flex: 3,
                       child: Row(
                         mainAxisAlignment: MainAxisAlignment.end,
                         children: [
@@ -67,6 +72,28 @@ class TopBar extends StatelessWidget {
                 ),
         );
       },
+    );
+  }
+
+  /// Portrait (about 350 dp): no room to keep the toggle centred, so the pills sit side by side at their smallest:
+  /// the weather as icon and temperature, the computer without its arrow; only the computer's name gives way.
+  Widget _narrow(BuildContext context, Hud hud) {
+    const gap = SizedBox(width: 4);
+    return Row(
+      children: [
+        _WeatherPill(hud.weather, wide: false, compact: true),
+        if (homeMode.choices.length > 1) ...[gap, _ModePill(hud.link, wide: false)],
+        gap,
+        ..._computers(context, hud, false, compact: true),
+        if (phoneStatus.percent >= 0) ...[gap, const _BatteryPill(wide: false)],
+        if (appUpdate.offered) ...[gap, const UpdatePill(wide: false)],
+        gap,
+        Pill(
+          padding: const EdgeInsets.all(6),
+          onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const SettingsPage())),
+          child: const Icon(Icons.settings_outlined, size: 16),
+        ),
+      ],
     );
   }
 
@@ -136,7 +163,7 @@ class TopBar extends StatelessWidget {
 
   /// The selected computer and its state. Tap: pick another paired computer (or pair, when there is a problem).
   /// With two or more on, a small "2 on" badge says there is a choice.
-  List<Widget> _computers(BuildContext context, Hud hud, bool wide) {
+  List<Widget> _computers(BuildContext context, Hud hud, bool wide, {bool compact = false}) {
     final link = hud.link;
     final on = link.machinesOn;
     final (color, word) = switch ((link.problem, link.state)) {
@@ -149,6 +176,7 @@ class TopBar extends StatelessWidget {
     return [
       Flexible(
         child: Pill(
+          padding: EdgeInsets.symmetric(horizontal: compact ? 9 : 11, vertical: 6),
           onTap: link.problem == LinkProblem.none
               ? () => showComputers(context)
               : () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const PairPage())),
@@ -157,13 +185,23 @@ class TopBar extends StatelessWidget {
             children: [
               const Icon(Icons.laptop_outlined, size: 15),
               const SizedBox(width: 6),
-              Flexible(child: Text(name, maxLines: 1, overflow: TextOverflow.ellipsis)),
-              if (word != null && wide) Text(' · $word', style: TextStyle(color: color)),
+              Flexible(
+                child: Text.rich(
+                  TextSpan(
+                    text: name,
+                    children: [if (word != null && wide) TextSpan(text: ' · $word', style: TextStyle(color: color))],
+                  ),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
               const SizedBox(width: 7),
               Dot(color, size: 6),
               if (on.length >= 2) ...[const SizedBox(width: 7), _OnBadge(on.length)],
-              const SizedBox(width: 2),
-              const Icon(Icons.expand_more_rounded, size: 15, color: dimText),
+              if (!compact) ...[
+                const SizedBox(width: 2),
+                const Icon(Icons.expand_more_rounded, size: 15, color: dimText),
+              ],
             ],
           ),
         ),
@@ -273,9 +311,10 @@ class _OnBadge extends StatelessWidget {
 }
 
 class _WeatherPill extends StatelessWidget {
-  const _WeatherPill(this.w, {required this.wide});
+  const _WeatherPill(this.w, {required this.wide, this.compact = false});
   final Weather w;
   final bool wide;
+  final bool compact; // portrait: icon and temperature only
 
   @override
   Widget build(BuildContext context) {
@@ -283,7 +322,7 @@ class _WeatherPill extends StatelessWidget {
     if (!w.hasLocation || !w.ready || d == null) {
       return Pill(
         child: Text(
-          w.hasLocation ? (w.place ?? 'Weather') : 'No city set',
+          compact ? '—' : w.hasLocation ? (w.place ?? 'Weather') : 'No city set',
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
           style: const TextStyle(color: dimText),
@@ -294,23 +333,33 @@ class _WeatherPill extends StatelessWidget {
     final code = (cur['weather_code'] as num).toInt();
     final day = cur['is_day'] != 0;
     final temp = num0(cur['temperature_2m']).round();
+    final place = !compact && w.place?.isNotEmpty == true;
     return Pill(
+      padding: EdgeInsets.symmetric(horizontal: compact ? 9 : 11, vertical: 6),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
           Icon(weatherIcon(code, day: day), size: 15, color: day ? upColor : const Color(0xFF7DD3FC)),
           const SizedBox(width: 6),
-          if (w.place?.isNotEmpty == true)
+          // The place and, in landscape, the sky; both cut short when space is tight.
+          if (place || wide)
             Flexible(
-              child: Text(
-                w.place!,
+              child: Text.rich(
+                TextSpan(
+                  children: [
+                    if (place) TextSpan(text: w.place!, style: const TextStyle(color: Color(0xCCFFFFFF))),
+                    if (wide)
+                      TextSpan(
+                        text: '${place ? '  ·  ' : ''}${weatherText(code)}',
+                        style: const TextStyle(color: Color(0x80FFFFFF)),
+                      ),
+                  ],
+                ),
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: const TextStyle(color: Color(0xCCFFFFFF)),
               ),
             ),
-          if (wide) Text('  ·  ${weatherText(code)}', style: const TextStyle(color: Color(0x80FFFFFF))),
-          if (wide || w.place?.isNotEmpty == true) const Text('  ·  ', style: TextStyle(color: Color(0x40FFFFFF))),
+          if (wide || place) const Text('  ·  ', style: TextStyle(color: Color(0x40FFFFFF))),
           Text(
             '$temp°',
             style: const TextStyle(fontWeight: FontWeight.w600, fontFeatures: [FontFeature.tabularFigures()]),
@@ -363,7 +412,7 @@ class _ModePill extends StatelessWidget {
             ? const EdgeInsets.symmetric(horizontal: 10, vertical: 5)
             : active && wide
             ? const EdgeInsets.fromLTRB(7, 5, 9, 5)
-            : const EdgeInsets.all(5),
+            : EdgeInsets.all(wide ? 5 : 4),
         onTap: () => homeMode.set(v),
         child: names
             ? Text(_labels[v]!, style: style)
@@ -384,44 +433,54 @@ class _ModePill extends StatelessWidget {
   }
 }
 
+/// The phone's battery: green, red at 20 % or less; while charging always green with a bolt beside it. In landscape
+/// the percentage too.
 class _BatteryPill extends StatelessWidget {
   const _BatteryPill({required this.wide});
   final bool wide;
 
+  static const low = 20;
+
   @override
   Widget build(BuildContext context) {
     final p = phoneStatus.percent.clamp(0, 100);
-    final color = phoneStatus.charging ? okColor : (p <= 15 ? warnColor : (p <= 30 ? upColor : okColor));
+    final charging = phoneStatus.charging;
+    final color = charging || p > low ? okColor : warnColor;
     return Pill(
+      padding: EdgeInsets.symmetric(horizontal: wide ? 11 : 8, vertical: 6),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
+          if (charging) ...[const Icon(Icons.bolt_rounded, size: 14, color: okColor), const SizedBox(width: 2)],
           if (wide) ...[
             Text(
               '$p%',
-              style: const TextStyle(fontWeight: FontWeight.w600, fontFeatures: [FontFeature.tabularFigures()]),
+              style: TextStyle(
+                fontWeight: FontWeight.w600,
+                color: p <= low && !charging ? warnColor : null,
+                fontFeatures: const [FontFeature.tabularFigures()],
+              ),
             ),
             const SizedBox(width: 6),
           ],
-          // The battery outline, filled to the level; a bolt while charging.
+          // The battery outline, filled to the level in its colour.
           Container(
             width: 20,
             height: 11,
             padding: const EdgeInsets.all(1.5),
             decoration: BoxDecoration(
-              border: Border.all(color: const Color(0x66FFFFFF)),
+              border: Border.all(color: const Color(0x8CFFFFFF)),
               borderRadius: BorderRadius.circular(3),
             ),
-            child: Stack(
-              children: [
-                FractionallySizedBox(
-                  widthFactor: p / 100,
-                  child: DecoratedBox(
-                    decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(1.5)),
-                  ),
+            child: Align(
+              alignment: Alignment.centerLeft,
+              child: FractionallySizedBox(
+                widthFactor: (p / 100).clamp(0.1, 1.0), // a sliver even when nearly empty
+                heightFactor: 1,
+                child: DecoratedBox(
+                  decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(1.5)),
                 ),
-                if (phoneStatus.charging) const Center(child: Icon(Icons.bolt, size: 9, color: Colors.black)),
-              ],
+              ),
             ),
           ),
           Container(
@@ -429,7 +488,7 @@ class _BatteryPill extends StatelessWidget {
             height: 5,
             margin: const EdgeInsets.only(left: 1),
             decoration: const BoxDecoration(
-              color: Color(0x66FFFFFF),
+              color: Color(0x8CFFFFFF),
               borderRadius: BorderRadius.horizontal(right: Radius.circular(1)),
             ),
           ),
