@@ -9,11 +9,13 @@ import android.hardware.SensorEvent
 import android.hardware.SensorEventListener
 import android.hardware.SensorManager
 import android.os.BatteryManager
+import android.net.Uri
 import android.net.wifi.WifiManager
 import android.os.Build
 import android.os.Bundle
 import android.os.SystemClock
 import android.provider.Settings
+import androidx.core.content.FileProvider
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
 import android.util.Log
@@ -140,6 +142,22 @@ class MainActivity : FlutterActivity(), SensorEventListener {
                 }
                 "screenOff" -> result.success(DarkOff.sleep(this, ((call.arguments as? Double) ?: 15.0).toFloat()))
                 "filesDir" -> result.success(filesDir.absolutePath)
+                // A checked update (app_update.dart): Android's own install screen, which installs it only if it is
+                // signed with HUD's key. HUD may first need "Install unknown apps", which the user allows in Settings.
+                "installApk" -> {
+                    val file = File(call.arguments as String)
+                    if (file.parentFile?.canonicalPath != File(filesDir, "updates").canonicalPath || !file.isFile) {
+                        result.error("path", "not an update", null)
+                    } else if (Build.VERSION.SDK_INT >= 26 && !packageManager.canRequestPackageInstalls()) {
+                        startActivity(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:$packageName")))
+                        result.success("permission")
+                    } else {
+                        val uri = FileProvider.getUriForFile(this, "$packageName.updates", file)
+                        startActivity(Intent(Intent.ACTION_VIEW).setDataAndType(uri, "application/vnd.android.package-archive")
+                            .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK))
+                        result.success("ok")
+                    }
+                }
                 // The phone's battery for the top bar: Android's last battery broadcast (no receiver kept).
                 "battery" -> {
                     val i = registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))

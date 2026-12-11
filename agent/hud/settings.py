@@ -35,6 +35,8 @@ class Settings:
     wifi: bool = True  # False: listen on 127.0.0.1 only (USB) and send no beacon (SECURITY §9)
     usb: bool = True  # False: don't run adb (CONNECTION §3)
     games: list[str] = field(default_factory=list)  # exe names that count as games (providers/game.py)
+    updates: bool = True  # look for a new HUD once a day (updates.py)
+    skip_version: str = ""  # "Later" for this version: no banner or tray item until a newer one
 
 
 def load() -> Settings:
@@ -44,7 +46,8 @@ def load() -> Settings:
         raw = json.loads(path.read_text(encoding="utf-8"))
         games = raw.get("games", [])
         return Settings(id=str(raw["id"]), name=str(raw["name"]), wifi=raw.get("wifi", True) is not False,
-                        usb=raw.get("usb", True) is not False,
+                        usb=raw.get("usb", True) is not False, updates=raw.get("updates", True) is not False,
+                        skip_version=str(raw.get("skip_version", ""))[:20],
                         games=[str(g) for g in games][:MAX_GAMES] if isinstance(games, list) else [])
     except FileNotFoundError:
         pass

@@ -300,6 +300,15 @@ counts one byte) and restarted every time. 108 agent tests, 12 app tests.
   - [x] The user's Discord application, Connect, and a real call on the laptop (2026-12-11: people, speaking and
         profile pictures shown on the phone)
 
+- [ ] **Update checks** (0.10.0, the user's wish 2026-12-12): both apps check the latest GitHub release once a day
+      and offer it; the user taps Update (SECURITY §8, SETUP §7)
+  - [x] Release key (Ed25519) and `scripts/release_sign.py`; agent `updates.py` (signed `latest.json`, installer
+        size and SHA-256, silent install, restart); settings page banner, *Updates* card, tray item; 128 agent tests
+  - [x] Phone `data/app_update.dart`: top-bar Update pill, dialog, Settings row; APK checked, Android's install
+        screen (`REQUEST_INSTALL_PACKAGES`, FileProvider); 16 app tests
+  - [ ] First signed release (0.10.0) published; 0.9.1 copies updated by hand once
+  - [ ] A real update from 0.10.0 to the next version, on the laptop and the phone
+
 ## Phase 10: Phone as speaker and mic (planned 2026-12-11)
 
 The user's wish: hear the computer on the phone and talk through its mic; choose speaker, mic or both. Plan and

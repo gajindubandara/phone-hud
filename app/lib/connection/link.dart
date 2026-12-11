@@ -44,7 +44,7 @@ class Link extends ChangeNotifier {
   static const watchEvery = Duration(seconds: 5);
   static const switchAfter = Duration(seconds: 8); // the selected one silent this long → the other one
   static const seenFor = Duration(seconds: 12); // a machine counts as on for this long after it answered
-  static const appVersion = '0.9.1'; // keep equal to pubspec.yaml (a test checks)
+  static const appVersion = '0.10.0'; // keep equal to pubspec.yaml (a test checks)
 
   /// The selected computer's HUD version (from `/api/info`), once connected.
   String? agentVersion;

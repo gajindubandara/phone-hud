@@ -141,6 +141,7 @@ the phone within a second.
 | **Weather location** | Search your town and pick it; °C or °F |
 | **Games** | Add a game HUD doesn't notice by itself (§8) |
 | **Discord voice** | Connect your Discord (§7) |
+| **Updates** | Which version you have, **Check now**, **Update now**, and the daily check on or off (§10) |
 | **Diagnostics** | How HUD is doing: memory, CPU, open connections. Useful when something seems wrong |
 
 The phone shows HUD's built-in screens. Changing them (moving and adding widgets) will come in a later version.
@@ -227,10 +228,19 @@ what RivaTuner measures; nothing is injected into the game.
 
 ## 10. Updating and removing HUD
 
-**Update the computer:** run the newer **HUD-Setup-<version>.exe**. Your settings, paired phones and Discord
-connection are kept.
+**HUD tells you about updates** (from 0.10.0). Once a day both apps look for a newer release on GitHub. Nothing
+changes until you say so.
 
-**Update the phone:** install the newer APK over the old one; it stays paired.
+- **Computer:** the settings page shows **Update available** and the tray menu gets **Update to HUD x.y.z**. Click
+  **Update now**: HUD downloads the installer, checks that it is genuine, installs it and starts again (about a
+  minute; the phone reconnects by itself). **Later** hides that version. The **Updates** card can turn the daily
+  check off and has **Check now**.
+- **Phone:** a green **Update** button appears in the top bar (also under **Settings › Connection**). Tap it, then
+  **Update**: the app downloads and checks the new version and Android asks **Install?**. The first time, Android
+  first asks you to allow HUD to install apps: allow it, go back, and tap **Update** again. You stay paired.
+
+**By hand:** run the newer **HUD-Setup-<version>.exe**, or install the newer APK over the old one. Settings, paired
+phones and Discord are kept. HUD 0.9.x has no update check: update those once by hand.
 
 If the phone says **"update HUD"**, the computer runs an older HUD than the phone: update the computer.
 

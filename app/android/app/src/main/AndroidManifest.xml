@@ -5,6 +5,8 @@
     <uses-permission android:name="android.permission.CHANGE_WIFI_MULTICAST_STATE"/>
     <!-- Screen off in the dark: wake the screen when the light comes back (DarkOff.kt). -->
     <uses-permission android:name="android.permission.WAKE_LOCK"/>
+    <!-- Updates (app_update.dart): open Android's install screen for a checked APK; the user taps Install. -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES"/>
     <application
         android:label="HUD"
         android:allowBackup="false"
@@ -45,6 +47,14 @@
             </intent-filter>
         </receiver>
         <receiver android:name=".LightCheck" android:exported="false"/>
+        <!-- Lets Android's installer read the downloaded update (files/updates only); not open to other apps. -->
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.updates"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data android:name="android.support.FILE_PROVIDER_PATHS" android:resource="@xml/update_paths"/>
+        </provider>
         <!-- Don't delete the meta-data below.
              This is used by the Flutter tool to generate GeneratedPluginRegistrant.java -->
         <meta-data

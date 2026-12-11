@@ -978,6 +978,86 @@ async function addGame() {
 }
 function openGames() { refreshGames(); $('dlg-games').showModal(); }
 
+// --- updates (updates.py) -----------------------------------------------------------------------------------------
+let upd = null;
+function updateLine(u) {
+  if (u.status === 'checking') return 'Looking for a new version…';
+  if (u.available) return `HUD ${u.latest.version} is available`;
+  if (u.status === 'error') return `Couldn't check: ${u.error}`;
+  return u.checked ? `Up to date (HUD ${u.current})` : `HUD ${u.current}`;
+}
+function showUpdate(u) {
+  upd = u;
+  $('c-update').textContent = updateLine(u);
+  // The banner: a newer version, unless put off with "Later" (the Updates card still offers it).
+  const b = $('update-banner');
+  const busy = u.status === 'downloading' || u.status === 'installing';
+  b.hidden = !(u.available && (u.latest.version !== u.later || busy));
+  if (!b.hidden) {
+    fill(b,
+      h('div', { class: 'grow' }, h('b', { text: `HUD ${u.latest.version} is available` }),
+        h('span', { class: 'muted small', text: ` (you have ${u.current})` }),
+        u.latest.notes ? h('p', { class: 'small notes', text: u.latest.notes }) : null),
+      busy ? h('span', { class: 'muted', text: 'Updating…' })
+        : h('button', { type: 'button', class: 'primary', text: 'Update now', onclick: installUpdate }),
+      busy ? null : h('button', { type: 'button', text: 'Later', onclick: laterUpdate }));
+  }
+  if ($('dlg-update').open) fillUpdateDialog(u);
+}
+function fillUpdateDialog(u) {
+  $('u-now').textContent = `This computer has HUD ${u.current}.`;
+  $('u-auto').checked = u.auto;
+  const lines = [h('p', { class: u.available ? 'ok' : (u.status === 'error' ? 'error' : 'muted'), text: updateLine(u) })];
+  if (u.available) {
+    if (u.latest.notes) lines.push(h('p', { class: 'small notes', text: u.latest.notes }));
+    if (u.status === 'downloading' || u.status === 'installing') lines.push(h('p', { class: 'muted', text: 'Updating…' }));
+    else lines.push(h('div', { class: 'row' }, h('button', { type: 'button', class: 'primary', text: `Update to ${u.latest.version}`, onclick: installUpdate })));
+  }
+  fill($('u-latest'), ...lines);
+}
+async function refreshUpdate() {
+  const r = await api('GET', '/api/editor/update');
+  if (r.ok) showUpdate(r.data);
+}
+async function checkUpdate() {
+  showUpdate({ ...(upd || {}), status: 'checking' });
+  const r = await api('POST', '/api/editor/update/check');
+  if (r.ok) showUpdate(r.data);
+}
+async function laterUpdate() {
+  const r = await api('POST', '/api/editor/update/later');
+  if (r.ok) showUpdate(r.data);
+}
+async function installUpdate() {
+  if (!confirm(`Install HUD ${upd.latest.version} now? HUD closes for a few seconds and starts again; the phone reconnects by itself.`)) return;
+  const r = await api('POST', '/api/editor/update/install');
+  if (!r.ok) { msg(`Not updated: ${r.data?.detail ?? r.status}`, true); return; }
+  showUpdate(r.data);
+  msg('Downloading the update…');
+  const from = upd.current;
+  // HUD stops, installs and starts again: wait for the new version to answer, then load the new page.
+  const started = Date.now();
+  const t = setInterval(async () => {
+    let info = null;
+    try { info = await api('GET', '/api/editor/info'); } catch { /* HUD is restarting */ }
+    if (info?.ok && info.data.version !== from) { clearInterval(t); location.reload(); return; }
+    if (info?.ok) {
+      const u = await api('GET', '/api/editor/update');
+      if (u.ok && u.data.status === 'error') { clearInterval(t); showUpdate(u.data); msg(`Not updated: ${u.data.error}`, true); return; }
+    } else msg('Installing… HUD starts again in a few seconds.');
+    if (Date.now() - started > 180000) { clearInterval(t); msg('The update is taking long: open Settings… from the tray again in a minute.', true); }
+  }, 2000);
+}
+async function setAutoUpdate() {
+  const r = await api('POST', '/api/editor/update/auto', { on: $('u-auto').checked });
+  if (r.ok) showUpdate(r.data);
+}
+function openUpdate() {
+  if (upd) fillUpdateDialog(upd);
+  $('dlg-update').showModal();
+  refreshUpdate();
+}
+
 // --- Discord voice (providers/discord.py) ---------------------------------------------------------------------------
 const DC_STATES = {
   voice: 'In a voice channel now.', idle: 'Connected to Discord.', setup: 'Not connected yet.',
@@ -1054,7 +1134,10 @@ function wire() {
     document.body.classList.add('config');
     document.querySelector('.brand span').textContent = 'settings';
     $('config').hidden = false;
-    const open = { pair: () => openPair(), phone: openPhone, weather: openWeather, games: openGames, discord: openDiscord, diag: openDiag };
+    const open = { pair: () => openPair(), phone: openPhone, weather: openWeather, games: openGames, discord: openDiscord, diag: openDiag, update: openUpdate };
+    $('u-check').addEventListener('click', checkUpdate);
+    $('u-auto').addEventListener('change', setAutoUpdate);
+    refreshUpdate();
     for (const b of document.querySelectorAll('#config .card')) b.addEventListener('click', () => open[b.dataset.open]());
     // The cards' lines follow what the dialogs changed.
     for (const d of document.querySelectorAll('dialog')) d.addEventListener('close', () => { if (S.doc) renderConfig(); });
@@ -1115,3 +1198,5 @@ wire();
 load();
 // The tray's "Pair a phone…" opens the editor at #pair: open pairing straight away.
 if (location.hash === '#pair') { history.replaceState(null, '', location.pathname); openPair(true); }
+// The tray's "Update to …" opens it at #update.
+if (location.hash === '#update') { history.replaceState(null, '', location.pathname); if (!LAYOUT_EDITING) openUpdate(); }

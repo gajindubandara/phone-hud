@@ -108,6 +108,11 @@ class GamesBody(BaseModel):
     games: list[Annotated[str, StringConstraints(pattern=r"^[^\\/:*?\"<>|]{1,80}\.exe$")]] = Field(max_length=100)
 
 
+class OnBody(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    on: bool
+
+
 class DiscordBody(BaseModel):
     """The user's own Discord application (providers/discord.py). The secret may be left out to keep the saved one."""
 
@@ -212,6 +217,52 @@ def create_editor_app(phone_app, port: int = EDITOR_PORT, token: str | None = No
 
     def hub_game() -> dict:
         return state.hub.last("game")
+
+    # --- updates (updates.py) ------------------------------------------------------------------------------------
+
+    def update_state() -> dict:
+        from .updates import UPDATES
+
+        return UPDATES.state(state.settings)
+
+    async def update_get(request: Request) -> Response:
+        return JSONResponse(update_state())
+
+    async def update_check(request: Request) -> Response:
+        import asyncio
+
+        from .updates import UPDATES
+
+        await asyncio.to_thread(UPDATES.check)
+        return JSONResponse(update_state())
+
+    async def update_install(request: Request) -> Response:
+        """Download, check and run the installer (it restarts HUD); the page waits for the new version."""
+        import asyncio
+
+        from .updates import UPDATES
+
+        if not UPDATES.available:
+            raise HTTPException(409, "no newer version")
+        asyncio.get_running_loop().run_in_executor(None, UPDATES.install)
+        return JSONResponse({**update_state(), "status": "downloading"})
+
+    async def update_later(request: Request) -> Response:
+        from . import settings
+        from .updates import UPDATES
+
+        if UPDATES.latest:
+            state.settings.skip_version = UPDATES.latest["version"]
+            await pool.run(settings.save, state.settings)
+        return JSONResponse(update_state())
+
+    async def update_auto(request: Request) -> Response:
+        from . import settings
+
+        body: OnBody = await parse_body(request, OnBody)
+        state.settings.updates = body.on
+        await pool.run(settings.save, state.settings)
+        return JSONResponse(update_state())
 
     connecting = False
 
@@ -364,6 +415,11 @@ def create_editor_app(phone_app, port: int = EDITOR_PORT, token: str | None = No
         Route("/api/editor/pairing/close", pairing_close, methods=["POST"]),
         Route("/api/editor/games", games),
         Route("/api/editor/games", save_games, methods=["PUT"]),
+        Route("/api/editor/update", update_get),
+        Route("/api/editor/update/check", update_check, methods=["POST"]),
+        Route("/api/editor/update/install", update_install, methods=["POST"]),
+        Route("/api/editor/update/later", update_later, methods=["POST"]),
+        Route("/api/editor/update/auto", update_auto, methods=["POST"]),
         Route("/api/editor/discord", discord_get),
         Route("/api/editor/discord", discord_put, methods=["PUT"]),
         Route("/api/editor/discord", discord_forget, methods=["DELETE"]),

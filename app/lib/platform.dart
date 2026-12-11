@@ -48,3 +48,7 @@ void onLux(void Function(double lux) f, {required void Function() woke}) {
     if (call.method == 'lightWake') woke();
   });
 }
+
+/// Open Android's install screen for a checked update in files/updates. "permission" when HUD must first be allowed
+/// to install apps (Android opened that setting).
+Future<String> installApk(String path) async => (await _channel.invokeMethod<String>('installApk', path)) ?? 'ok';

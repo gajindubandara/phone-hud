@@ -207,7 +207,7 @@ async def _http_error(request: Request, exc: Exception) -> Response:
 
 def create_app(settings: Settings, hub: Hub | None = None, store=None, auth: Auth | None = None,
                allowed_hosts: set[str] | None = None, discovery_port: int | None = None, port: int = 47801,
-               usb: bool = False):
+               usb: bool = False, updates: bool = False):
     """discovery_port: send the Wi-Fi beacon on this UDP port (None: no beacon, as in tests or with Wi-Fi off).
     usb: watch for phones on USB and point their 127.0.0.1:port at this computer (adb reverse)."""
     from .layout.store import LayoutError, LayoutStore
@@ -484,7 +484,15 @@ def create_app(settings: Settings, hub: Hub | None = None, store=None, auth: Aut
             watch = UsbWatch(port)
             await watch.start()
         log.info("HUD %s listening (machine %r, id %s)", __version__, settings.name, settings.id)
+        upd_task = None
+        if updates:  # the daily look for a new HUD (updates.py); not in tests
+            from . import updates as upd
+
+            await pool.run(upd.cleanup)
+            upd_task = asyncio.create_task(upd.daily(lambda: app.state.settings))
         yield
+        if upd_task:
+            upd_task.cancel()
         caps_task.cancel()
         if beacon:
             await beacon.stop()

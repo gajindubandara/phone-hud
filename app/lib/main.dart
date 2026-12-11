@@ -8,6 +8,7 @@ import 'prefs.dart';
 
 import 'connection/link.dart';
 import 'connection/secrets.dart';
+import 'data/app_update.dart';
 import 'data/dark_off.dart';
 import 'data/home_mode.dart';
 import 'data/phone_status.dart';
@@ -30,6 +31,7 @@ Future<void> main() async {
   final link = Link(prefs, layout, topics, paired);
   homeMode.attach(topics, link);
   darkOff.attach(layout);
+  appUpdate.attach(prefs);
   startFrameStats();
   runApp(HudApp(link: link, topics: topics, layout: layout, weather: weather, registry: registry));
 }

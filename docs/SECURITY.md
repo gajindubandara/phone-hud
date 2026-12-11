@@ -145,7 +145,19 @@ Limits: 5 wrong codes → pairing locked for 1 minute and the code is replaced; 
 - `pip-audit` runs before each release; a known vulnerability blocks the release.
 - Flutter packages: versions pinned in `pubspec.lock` (committed); `flutter pub outdated` checked before releases.
 - GridStack.js is copied in at a fixed version; its SHA-256 is noted in `vendor/gridstack/VERSION`.
-- No automatic updates: you install a new zip yourself. The build prints the zip's SHA-256.
+- **Update checks, never forced** (2026-12-12, 0.10.0; replaces "no automatic updates"). Once a day (first a
+  minute after start) each app reads `latest.json` from the repo's latest GitHub release. Nothing installs until the
+  user taps **Update**; **Later** hides that version.
+  - **Computer:** `latest.json` must carry a valid **Ed25519 signature** (`latest.json.sig`) by the release key, whose
+    public half is built into HUD (`updates.py`); the private half lives only in `%USERPROFILE%\.hud-signing`
+    (back it up; lose it and users must update by hand once). The installer's name must be
+    `HUD-Setup-x.y.z.exe`, its size and SHA-256 must match the signed file, size ≤ 200 MB, download only from
+    `github.com/gajindubandara/phone-hud`. A version is offered only if newer. Then it runs silently as the user (no
+    admin), keeping settings (the uninstall prompt defaults to *No*).
+  - **Phone:** `latest.json`'s APK name, size and SHA-256 are checked after the download (into the app's private
+    `files/updates`), then **Android's own install screen** opens; Android installs it only if it is signed with the
+    same key as the installed app, which is the real guard (the phone does not check the Ed25519 signature).
+  - Settings page: an "Updates" card with *Check for updates automatically* (`updates` in settings.json).
 - The APK is signed with your own key, kept outside the project folder and backed up.
 
 ## 9. Network exposure
@@ -175,8 +187,10 @@ Limits: 5 wrong codes → pairing locked for 1 minute and the code is replaced; 
 
 ## 10. Phone app
 
-- Permissions: `INTERNET`, `ACCESS_NETWORK_STATE`, `CHANGE_WIFI_MULTICAST_STATE`, and `WAKE_LOCK` (2026-12-11: to
-  turn the screen on when the light comes back). Nothing else (the top bar's battery level comes from Android's
+- Permissions: `INTERNET`, `ACCESS_NETWORK_STATE`, `CHANGE_WIFI_MULTICAST_STATE`, `WAKE_LOCK` (2026-12-11: to
+  turn the screen on when the light comes back) and `REQUEST_INSTALL_PACKAGES` (2026-12-12: to open Android's install
+  screen for a checked update, §8; the user also allows *Install unknown apps* for HUD once). The update file is
+  shared with the installer through a non-exported `FileProvider` limited to `files/updates`. Nothing else (the top bar's battery level comes from Android's
   battery broadcast, which needs no permission; 2026-12-11).
 - **Screen off in the dark** (2026-12-11): HUD asks to be a device admin with **one** power, "lock the screen"
   (`res/xml/device_admin.xml`, `force-lock`), granted by the user in Android's own dialog and removable in the

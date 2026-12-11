@@ -65,6 +65,8 @@ Security rules: [SECURITY.md](SECURITY.md).
 | `GET /api/editor/games`, `PUT /api/editor/games` | The user's game list, Game Bar's names and the game playing now (§2.6) |
 | `GET /api/editor/discord`, `PUT …`, `DELETE …` | Discord set-up (§2.8): `{clientId, hasSecret, user, redirect, status}` (never the secret or tokens); PUT `{clientId, clientSecret?}`; DELETE forgets it all |
 | `POST /api/editor/discord/connect` | Asks Discord (a window in the Discord app); waits up to 2 min for Authorize, then swaps the code for tokens |
+| `GET /api/editor/update` | `{current, available, latest{version,date,notes}, status, error, checked, auto, later}` (`updates.py`, SECURITY §8) |
+| `POST /api/editor/update/check`, `…/install`, `…/later`, `…/auto` | Check now; download, verify and run the installer (`409` if nothing newer); hide this version; `{on}` turns the daily check on or off |
 | `GET /api/editor/phones`, `DELETE /api/editor/phones/{id}` | Paired phones `{id, name, paired, seen}` (never the hash), remove one: its key stops at once and its stream ends |
 
 Every phone route (§1.1–1.3) except `/api/info` and `/api/pair` needs the phone's key ([SECURITY.md §3](SECURITY.md#3-keys-and-requests)).

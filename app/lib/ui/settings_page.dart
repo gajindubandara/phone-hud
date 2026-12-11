@@ -5,12 +5,14 @@ import 'package:material_ui/material_ui.dart';
 
 import '../connection/link.dart';
 import '../connection/secrets.dart';
+import '../data/app_update.dart';
 import '../data/dark_off.dart';
 import '../data/home_mode.dart';
 import '../data/topics.dart';
 import '../platform.dart';
 import '../widgets/common.dart';
 import 'pair_page.dart';
+import 'update_dialog.dart';
 
 /// Rotation: the layout's choice (set in the editor), or this phone's own.
 const rotationChoices = {'layout': 'As in layout', 'auto': 'Auto', 'portrait': 'Portrait', 'landscape': 'Landscape'};
@@ -69,7 +71,7 @@ class _SettingsPageState extends State<SettingsPage> {
         onPointerDown: (_) => darkOff.touched(), // using the settings in the dark starts the countdown again
         child: SafeArea(
           child: ListenableBuilder(
-            listenable: Listenable.merge([link, hud.layout]),
+            listenable: Listenable.merge([link, hud.layout, appUpdate]),
             builder: (context, _) => LayoutBuilder(
               builder: (context, box) {
                 final two = box.maxWidth >= 600; // landscape: two columns of cards
@@ -325,12 +327,40 @@ class _SettingsPageState extends State<SettingsPage> {
       }),
       _info('Computer', link.machineId == null ? '—' : hud.layout.machineName(link.machineId)),
       _info('App', Link.appVersion, mono: true),
+      // Updates (data/app_update.dart): checked once a day; the dialog downloads, checks and opens Android's install.
+      Padding(
+        padding: const EdgeInsets.only(bottom: 4),
+        child: Row(
+          children: [
+            Expanded(
+              child: Text(
+                switch (appUpdate) {
+                  AppUpdate(status: UpdateStatus.checking) => 'Checking for updates…',
+                  AppUpdate(available: true) => 'HUD ${appUpdate.latest!.version} is available',
+                  AppUpdate(status: UpdateStatus.error) => "Couldn't check: ${appUpdate.error}",
+                  AppUpdate(latest: null) => 'Updates not checked yet',
+                  _ => 'The app is up to date',
+                },
+                style: TextStyle(color: appUpdate.available ? okColor : dimText, fontSize: 12),
+              ),
+            ),
+            TextButton(
+              onPressed: appUpdate.status == UpdateStatus.checking
+                  ? null
+                  : appUpdate.available
+                  ? () => showUpdate(context)
+                  : appUpdate.check,
+              child: Text(appUpdate.available ? 'Update' : 'Check now'),
+            ),
+          ],
+        ),
+      ),
       _info('HUD on computer', link.agentVersion ?? '—', mono: true),
       if (link.agentOld)
         const Padding(
           padding: EdgeInsets.only(top: 4, bottom: 4),
           child: Text(
-            'HUD on this computer is older than the app: install the new HUD zip there.',
+            'HUD on this computer is older than the app: update it there (Settings page or tray).',
             style: TextStyle(color: warnColor, fontSize: 12),
           ),
         ),

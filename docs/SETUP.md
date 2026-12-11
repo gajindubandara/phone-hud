@@ -183,3 +183,20 @@ install that one: `adb install dist\hud-<version>-armeabi-v7a.apk`.
 3. For USB: **Settings › System › Developer options**: *USB debugging* and *Allow ADB debugging in charge only mode*.
 4. Turn on auto-rotate in quick settings if HUD should follow the phone's orientation.
 5. Check the battery is not swollen before leaving it on the charger day and night.
+
+## 7. Making a release (with update checks)
+
+The apps find updates through `latest.json` in the **latest** GitHub release (SECURITY §8). Each release carries
+four files: the installer, the APK, `latest.json` and `latest.json.sig`.
+
+1. Raise the version in `agent/hud/__init__.py`, `app/pubspec.yaml` (`x.y.z+build`) and `Link.appVersion`.
+2. Build: `.\scripts\build-agent.ps1` and `.\scripts\build-app.ps1`; copy the APK to `dist\HUD-<version>.apk`.
+3. Write the notes (a few lines, plain text) to a file, then sign:
+   `agent\.venv\Scripts\python scripts\release_sign.py manifest <version> dist\HUD-Setup-<version>.exe dist\HUD-<version>.apk notes.txt dist`
+   It writes `dist\latest.json` (version, notes, each file's name, size and SHA-256) and `dist\latest.json.sig`
+   (Ed25519, key `%USERPROFILE%\.hud-signing\release-ed25519.pem`).
+4. `gh release create v<version> dist\HUD-Setup-<version>.exe dist\HUD-<version>.apk dist\latest.json dist\latest.json.sig --notes-file notes.txt`
+
+The release key was made once with `python scripts\release_sign.py key`; its public half is `PUBLIC_KEY` in
+`agent/hud/updates.py`. **Back up `%USERPROFILE%\.hud-signing`** (release key and APK key): without it, installed
+copies can't be updated through the app.

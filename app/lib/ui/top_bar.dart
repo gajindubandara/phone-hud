@@ -4,6 +4,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../connection/link.dart';
+import '../data/app_update.dart';
 import '../data/home_mode.dart';
 import '../data/phone_status.dart';
 import '../data/topics.dart';
@@ -12,6 +13,7 @@ import '../widgets/common.dart';
 import '../widgets/weather_tile.dart' show weatherIcon;
 import 'pair_page.dart';
 import 'settings_page.dart';
+import 'update_dialog.dart';
 
 class TopBar extends StatelessWidget {
   const TopBar({super.key, required this.hasClock, this.title = ''});
@@ -25,7 +27,7 @@ class TopBar extends StatelessWidget {
       builder: (context, box) {
         final wide = box.maxWidth >= 560; // landscape: longer labels
         return ListenableBuilder(
-          listenable: Listenable.merge([hud.link, hud.weather, hud.layout, phoneStatus, homeMode]),
+          listenable: Listenable.merge([hud.link, hud.weather, hud.layout, phoneStatus, homeMode, appUpdate]),
           // Weather on the left, the mode toggle in the middle, computer / battery / settings on the right; the two
           // sides share what is left equally, so the toggle stays centred and long names are cut short.
           builder: (context, _) => !hasClock
@@ -49,6 +51,7 @@ class TopBar extends StatelessWidget {
                         children: [
                           ..._computers(context, hud, wide),
                           if (phoneStatus.percent >= 0) ...[const SizedBox(width: 6), _BatteryPill(wide: wide)],
+                          if (appUpdate.offered) ...[const SizedBox(width: 6), UpdatePill(wide: wide)],
                           const SizedBox(width: 6),
                           Pill(
                             padding: const EdgeInsets.all(6),
@@ -121,6 +124,7 @@ class TopBar extends StatelessWidget {
           ),
         ),
         if (phoneStatus.percent >= 0) ...[_BatteryPill(wide: wide), const SizedBox(width: 6)],
+        if (appUpdate.offered) ...[UpdatePill(wide: wide), const SizedBox(width: 6)],
         Pill(
           padding: const EdgeInsets.all(6),
           onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const SettingsPage())),

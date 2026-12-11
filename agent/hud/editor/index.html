@@ -29,12 +29,14 @@
   <h1>Set-up and settings</h1>
   <p class="muted">The phone shows HUD's built-in screens: Home (clock, music, gaming, voice), Processes and each
     computer's Resources. Changes here reach the phone within a second.</p>
+  <div id="update-banner" hidden></div>
   <div class="cards">
     <button type="button" class="card" data-open="pair"><b>Phones &amp; pairing</b><span id="c-pair" class="muted small"></span></button>
     <button type="button" class="card" data-open="phone"><b>Phone options</b><span id="c-phone" class="muted small"></span></button>
     <button type="button" class="card" data-open="weather"><b>Weather location</b><span id="c-weather" class="muted small"></span></button>
     <button type="button" class="card" data-open="games"><b>Games</b><span id="c-games" class="muted small"></span></button>
     <button type="button" class="card" data-open="discord"><b>Discord voice</b><span id="c-discord" class="muted small"></span></button>
+    <button type="button" class="card" data-open="update"><b>Updates</b><span id="c-update" class="muted small"></span></button>
     <button type="button" class="card" data-open="diag"><b>Diagnostics</b><span class="muted small">How HUD is doing: memory, CPU, streams</span></button>
   </div>
 </section>
@@ -153,6 +155,19 @@
   <div class="row end">
     <button id="dc-forget" type="button" class="danger">Remove</button>
     <button id="dc-connect" type="button">Connect</button>
+    <button type="button" class="close primary">Close</button>
+  </div>
+</dialog>
+
+<dialog id="dlg-update">
+  <h3>Updates</h3>
+  <p id="u-now" class="muted"></p>
+  <div id="u-latest"></div>
+  <label class="small"><input id="u-auto" type="checkbox"> Look for a new version once a day</label>
+  <p class="muted small">HUD asks GitHub for the latest release's description (nothing about you is sent) and installs
+    only a version signed with the developer's key. The phone app checks for itself.</p>
+  <div class="row end">
+    <button id="u-check" type="button">Check now</button>
     <button type="button" class="close primary">Close</button>
   </div>
 </dialog>
