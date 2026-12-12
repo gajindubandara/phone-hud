@@ -6,6 +6,8 @@ import 'package:material_ui/material_ui.dart';
 import '../connection/link.dart';
 import '../connection/secrets.dart';
 import '../data/app_update.dart';
+import '../data/battery_care.dart';
+import '../data/phone_status.dart';
 import '../data/dark_off.dart';
 import '../data/home_mode.dart';
 import '../data/topics.dart';
@@ -76,7 +78,7 @@ class _SettingsPageState extends State<SettingsPage> {
               builder: (context, box) {
                 final two = box.maxWidth >= 600; // landscape: two columns of cards
                 final left = [_computers(link, hud), _display(link, hud)];
-                final right = [_connection(link, hud), _darkCard(link, hud), _advancedCard(link)];
+                final right = [_connection(link, hud), _darkCard(link, hud), _batteryCard(link, hud), _advancedCard(link)];
                 Widget column(List<Widget> cards) => Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
@@ -179,6 +181,12 @@ class _SettingsPageState extends State<SettingsPage> {
               value: lux,
               onChanged: (v) => set('darkLux', v),
             ),
+            const SizedBox(height: 10),
+            Pill(
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+              onTap: darkOff.lux == null ? null : () => set('darkLux', (darkOff.lux! * 1.5).ceil().clamp(1, 200) + 1),
+              child: const Text('This is dark: use the light now', style: TextStyle(fontWeight: FontWeight.w600)),
+            ),
             const SizedBox(height: 8),
             Text(
               'The screen comes on again above $lux lux. Turn the light off and on and look at "Light now" to pick '
@@ -194,6 +202,129 @@ class _SettingsPageState extends State<SettingsPage> {
                 child: const Text('Allow HUD to lock the screen', style: TextStyle(fontWeight: FontWeight.w600)),
               ),
             ],
+          ],
+        ],
+      ),
+    );
+  }
+
+  /// Heat guard and charge reminder (data/battery_care.dart), and what they did lately.
+  Widget _batteryCard(Link link, Hud hud) {
+    final c = batteryCare;
+    Future<void> set(Map<String, Object> change) async {
+      final next = <String, Object>{
+        'heat': c.heatOn, 'warnC': c.warnC, 'offC': c.offC,
+        'reminder': c.reminderOn, 'unplugAt': c.unplugAt, 'plugAt': c.plugAt,
+        ...change,
+      };
+      if (await hud.layout.setPhoneOption('battery', next)) link.syncLayout();
+    }
+
+    String when(DateTime t) =>
+        '${t.day}/${t.month} ${t.hour.toString().padLeft(2, '0')}:${t.minute.toString().padLeft(2, '0')}';
+    final warnChoices = {36, 38, 40, 42, c.warnC}.toList()..sort();
+    final offChoices = {43, 45, 48, c.offC}.where((v) => v > c.warnC).toList()..sort();
+    final unplugChoices = {70, 80, 90, c.unplugAt}.toList()..sort();
+    final plugChoices = {30, 40, 50, c.plugAt}.toList()..sort();
+    return ListenableBuilder(
+      listenable: Listenable.merge([batteryCare, phoneStatus]),
+      builder: (context, _) => _Card(
+        title: 'Battery care',
+        children: [
+          _info('Battery now',
+              '${phoneStatus.percent < 0 ? '…' : '${phoneStatus.percent} %'}'
+              '${phoneStatus.tempC == null ? '' : ' · ${phoneStatus.tempC!.toStringAsFixed(1)} °C'}'
+              '${phoneStatus.charging ? ' · charging' : ''}',
+              mono: true),
+          const SizedBox(height: 6),
+          Row(children: [
+            const Expanded(child: Text('Heat guard', style: TextStyle(fontWeight: FontWeight.w600))),
+            Segmented<bool>(
+              size: 12,
+              items: const [(true, 'On', Colors.white), (false, 'Off', Colors.white)],
+              value: c.heatOn,
+              onChanged: (v) async {
+                await set({'heat': v});
+                if (v && !darkOff.allowed) await darkOffAsk();
+              },
+            ),
+          ]),
+          if (c.heatOn) ...[
+            const SizedBox(height: 8),
+            const _Caption('Dim the screen at'),
+            Segmented<int>(
+              size: 12,
+              items: [for (final v in warnChoices) (v, '$v °C', Colors.white)],
+              value: c.warnC,
+              onChanged: (v) => set({'warnC': v, if (c.offC <= v) 'offC': v + 5}),
+            ),
+            const SizedBox(height: 10),
+            const _Caption('Turn the screen off at'),
+            Segmented<int>(
+              size: 12,
+              items: [for (final v in offChoices) (v, '$v °C', Colors.white)],
+              value: c.offC,
+              onChanged: (v) => set({'offC': v}),
+            ),
+            const SizedBox(height: 6),
+            Text('It comes back by itself at ${c.warnC - 2} °C. Turning the screen off needs the lock permission.',
+                style: TextStyle(color: dimText, fontSize: 11)),
+            if (!darkOff.allowed) ...[
+              const SizedBox(height: 8),
+              Pill(
+                selected: true,
+                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                onTap: darkOffAsk,
+                child: const Text('Allow HUD to lock the screen', style: TextStyle(fontWeight: FontWeight.w600)),
+              ),
+            ],
+          ],
+          const SizedBox(height: 12),
+          Row(children: [
+            const Expanded(child: Text('Charge reminder', style: TextStyle(fontWeight: FontWeight.w600))),
+            Segmented<bool>(
+              size: 12,
+              items: const [(true, 'On', Colors.white), (false, 'Off', Colors.white)],
+              value: c.reminderOn,
+              onChanged: (v) => set({'reminder': v}),
+            ),
+          ]),
+          if (c.reminderOn) ...[
+            const SizedBox(height: 8),
+            const _Caption('Unplug at'),
+            Segmented<int>(
+              size: 12,
+              items: [for (final v in unplugChoices) (v, '$v %', Colors.white)],
+              value: c.unplugAt,
+              onChanged: (v) => set({'unplugAt': v}),
+            ),
+            const SizedBox(height: 10),
+            const _Caption('Plug in at'),
+            Segmented<int>(
+              size: 12,
+              items: [for (final v in plugChoices.where((v) => v < c.unplugAt)) (v, '$v %', Colors.white)],
+              value: c.plugAt,
+              onChanged: (v) => set({'plugAt': v}),
+            ),
+            const SizedBox(height: 6),
+            Text('HUD can only remind you: Android does not let an app stop the charger.',
+                style: TextStyle(color: dimText, fontSize: 11)),
+          ],
+          if (c.events.isNotEmpty) ...[
+            const SizedBox(height: 12),
+            Row(children: [
+              const Expanded(child: _Caption('Recent events')),
+              GestureDetector(
+                onTap: batteryCare.clearEvents,
+                child: Text('Clear', style: TextStyle(color: dimText, fontSize: 11)),
+              ),
+            ]),
+            for (final e in c.events.take(8))
+              Padding(
+                padding: const EdgeInsets.only(top: 4),
+                child: Text('${when(e.time)}  ${e.title}\n${e.detail}',
+                    style: monoStyle.copyWith(fontSize: 10, color: dimText)),
+              ),
           ],
         ],
       ),

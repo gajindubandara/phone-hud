@@ -10,6 +10,7 @@ import '../platform.dart';
 class PhoneStatus extends ChangeNotifier {
   int percent = -1; // -1: unknown
   bool charging = false;
+  double? tempC; // battery temperature, null if the phone doesn't say
   Timer? _timer;
   bool _listening = false;
 
@@ -32,10 +33,11 @@ class PhoneStatus extends ChangeNotifier {
 
   Future<void> _read() async {
     try {
-      final (p, c) = await battery();
-      if (p == percent && c == charging) return;
+      final (p, c, t) = await battery();
+      if (p == percent && c == charging && t == tempC) return;
       percent = p;
       charging = c;
+      tempC = t;
       notifyListeners();
     } catch (e) {
       debugPrint('battery: $e');

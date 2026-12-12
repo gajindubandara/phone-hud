@@ -6,10 +6,12 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 
 import '../connection/link.dart';
+import '../data/battery_care.dart';
 import '../data/dark_off.dart';
 import '../data/home_mode.dart';
 import '../data/topics.dart';
 import '../layout/layout_sync.dart';
+import '../platform.dart';
 import '../widgets/common.dart';
 import 'pair_page.dart';
 import 'screen_view.dart';
@@ -33,6 +35,48 @@ class _HudPageState extends State<HudPage> {
   void initState() {
     super.initState();
     darkOff.lightWakes.addListener(_wokeByLight);
+    batteryCare.addListener(_showEvents);
+    WidgetsBinding.instance.addPostFrameCallback((_) => _showEvents());
+  }
+
+  bool _eventsOpen = false;
+
+  /// What the battery care did while nobody was looking ("While you were away"); shown once, then marked seen.
+  Future<void> _showEvents() async {
+    final fresh = batteryCare.unseen;
+    if (!mounted || _eventsOpen || fresh.isEmpty) return;
+    _eventsOpen = true;
+    String when(DateTime t) =>
+        '${t.hour.toString().padLeft(2, '0')}:${t.minute.toString().padLeft(2, '0')}';
+    await showDialog<void>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('While you were away'),
+        content: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              for (final e in fresh.take(6))
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 10),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text('${when(e.time)}  ${e.title}', style: const TextStyle(fontWeight: FontWeight.w600)),
+                      Text(e.detail, style: monoStyle.copyWith(fontSize: 11, color: dimText)),
+                    ],
+                  ),
+                ),
+              if (fresh.length > 6) Text('and ${fresh.length - 6} more (see Settings)', style: TextStyle(color: dimText)),
+            ],
+          ),
+        ),
+        actions: [FilledButton(onPressed: () => Navigator.pop(context), child: const Text('OK'))],
+      ),
+    );
+    batteryCare.markSeen();
+    _eventsOpen = false;
   }
 
   /// Woken by the light (screen off in the dark): back to Home, the clock, from wherever HUD was left.
@@ -45,6 +89,7 @@ class _HudPageState extends State<HudPage> {
   @override
   void dispose() {
     darkOff.lightWakes.removeListener(_wokeByLight);
+    batteryCare.removeListener(_showEvents);
     _dotsTimer?.cancel();
     _homeTimer?.cancel();
     _pages.dispose();
@@ -70,6 +115,15 @@ class _HudPageState extends State<HudPage> {
     });
   }
 
+  /// Double tap on Home (the first screen, nothing open on top): the screen goes off. The first time, Android asks for
+  /// the one-time "lock the screen" permission.
+  Future<void> _sleepNow() async {
+    if (!mounted || (ModalRoute.of(context)?.isCurrent ?? false) == false) return;
+    if (_pages.hasClients && (_pages.page ?? 0).round() != 0) return;
+    if (!await darkOffAllowed()) return darkOffAsk();
+    await sleepNow(darkOff.darkLux.toDouble());
+  }
+
   void _openSettings() =>
       Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const SettingsPage()));
 
@@ -84,7 +138,9 @@ class _HudPageState extends State<HudPage> {
       body: Listener(
         onPointerDown: (_) => _touched(),
         child: GestureDetector(
+          behavior: HitTestBehavior.translucent,
           onLongPress: _openSettings,
+          onDoubleTap: _sleepNow,
           child: ListenableBuilder(
             listenable: Listenable.merge([hud.layout, hud.link, homeMode]),
             builder: (context, _) => _body(hud),

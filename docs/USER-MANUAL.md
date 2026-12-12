@@ -117,6 +117,7 @@ The phone shows live data within a second.
 | **Computers** | Paired computers; **Forget** one; **Pair a computer** |
 | **Display** | Theme, rotation, and how Home switches views |
 | **Screen off in the dark** | Turns the screen off after a while in a dark room and back on when the light returns (below) |
+| **Battery care** | Heat guard and charge reminder (below), and a list of what they did lately |
 | **Connection** | Whether HUD is connected, to which computer, the app version |
 | **Advanced** | Type a computer's address by hand |
 
@@ -128,6 +129,25 @@ The phone shows live data within a second.
 3. A small countdown under ⚙ shows when the screen will go off; touching the screen restarts it.
 4. When the light comes back, the screen turns on again within about 10 seconds. The power button still shows your
    lock screen as usual.
+
+**Turning the screen off by hand:** double-tap the clock on Home. The first time, Android asks you to allow HUD to
+lock the screen. To turn it on again, double-tap the dark screen (a Huawei setting: Settings › Smart assistance ›
+Motion control › Double-tap screen to wake; other phones may call it differently), press the power button, or let the
+morning light do it: it comes back when the room gets bright, after it has been dark. If your phone has no PIN or
+pattern, HUD is on screen straight away; with one, you unlock as usual (except after a light wake-up).
+In *Screen off in the dark*, **This is dark** sets the dark level from the light the phone sees now: press it in your
+dark room.
+
+**Battery care** (a phone that is always on the charger gets warm and ages fast):
+- **Heat guard** (on by default): when the phone's battery reaches 40 °C the screen dims and the top bar shows the
+  temperature in red; at 45 °C the screen turns off, and it comes back by itself when the battery is down to 38 °C.
+  Turning the screen off uses the same permission as *Screen off in the dark*; without it the screen only dims.
+  You can change both temperatures.
+- **Charge reminder** (off by default): the top bar says **Unplug** when the phone is charging at 80 % or more, and
+  **Plug in** when it is not charging at 50 % or less. HUD cannot stop the charger itself (Android does not allow
+  it); a smart plug is the only real limit.
+- When HUD has dimmed or turned the screen off for heat, a **While you were away** card tells you what happened the
+  next time you look. Settings › Battery care keeps the last events.
 
 ## 6. Settings on the computer
 

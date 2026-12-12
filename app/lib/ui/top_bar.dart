@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../connection/link.dart';
 import '../data/app_update.dart';
+import '../data/battery_care.dart';
 import '../data/home_mode.dart';
 import '../data/phone_status.dart';
 import '../data/topics.dart';
@@ -442,15 +443,33 @@ class _BatteryPill extends StatelessWidget {
   static const low = 20;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => ListenableBuilder(listenable: batteryCare, builder: (_, _) => _pill());
+
+  Widget _pill() {
     final p = phoneStatus.percent.clamp(0, 100);
     final charging = phoneStatus.charging;
     final color = charging || p > low ? okColor : warnColor;
+    final hot = batteryCare.dim && phoneStatus.tempC != null;
+    final remind = batteryCare.reminder;
     return Pill(
       padding: EdgeInsets.symmetric(horizontal: wide ? 11 : 8, vertical: 6),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
+          if (hot) ...[
+            const Icon(Icons.thermostat_rounded, size: 14, color: warnColor),
+            Text('${phoneStatus.tempC!.round()}°',
+                style: const TextStyle(fontWeight: FontWeight.w600, color: warnColor, fontSize: 12)),
+            const SizedBox(width: 6),
+          ] else if (remind != null) ...[
+            if (wide)
+              Text(remind,
+                  style: TextStyle(fontWeight: FontWeight.w600, fontSize: 12, color: remind == 'Unplug' ? memColor : warnColor))
+            else
+              Icon(remind == 'Unplug' ? Icons.power_off_rounded : Icons.power_rounded, size: 14,
+                  color: remind == 'Unplug' ? memColor : warnColor),
+            const SizedBox(width: 6),
+          ],
           if (charging) ...[const Icon(Icons.bolt_rounded, size: 14, color: okColor), const SizedBox(width: 2)],
           if (wide) ...[
             Text(

@@ -9,6 +9,7 @@ import 'prefs.dart';
 import 'connection/link.dart';
 import 'connection/secrets.dart';
 import 'data/app_update.dart';
+import 'data/battery_care.dart';
 import 'data/dark_off.dart';
 import 'data/home_mode.dart';
 import 'data/phone_status.dart';
@@ -31,6 +32,8 @@ Future<void> main() async {
   final link = Link(prefs, layout, topics, paired);
   homeMode.attach(topics, link);
   darkOff.attach(layout);
+  batteryCare.attach(layout, phoneStatus);
+  await batteryCare.load();
   appUpdate.attach(prefs);
   startFrameStats();
   runApp(HudApp(link: link, topics: topics, layout: layout, weather: weather, registry: registry));
@@ -63,6 +66,7 @@ class _HudAppState extends State<HudApp> with WidgetsBindingObserver {
     WidgetsBinding.instance.addObserver(this);
     _fullScreen();
     widget.layout.addListener(_layoutChanged);
+    batteryCare.addListener(_checkDim);
     widget.link.addListener(_applyRotation);
     _layoutChanged();
     _life = AppLifecycleListener(onShow: _resume, onHide: _pause);
@@ -75,6 +79,7 @@ class _HudAppState extends State<HudApp> with WidgetsBindingObserver {
     _dimTimer?.cancel();
     _life.dispose();
     widget.layout.removeListener(_layoutChanged);
+    batteryCare.removeListener(_checkDim);
     widget.link.removeListener(_applyRotation);
     super.dispose();
   }
@@ -100,6 +105,7 @@ class _HudAppState extends State<HudApp> with WidgetsBindingObserver {
     widget.weather.resume();
     phoneStatus.resume();
     darkOff.resume();
+    batteryCare.resumed();
     _checkDim();
     _dimTimer?.cancel();
     _dimTimer = Timer.periodic(const Duration(minutes: 1), (_) => _checkDim());
@@ -134,6 +140,8 @@ class _HudAppState extends State<HudApp> with WidgetsBindingObserver {
       final night = from <= to ? (m >= from && m < to) : (m >= from || m < to); // e.g. 23:00–07:00 wraps
       if (night) want = ((d['brightness'] as num?) ?? 10) / 100;
     }
+    // Too warm: no brighter than 15 % whatever the night setting says.
+    if (batteryCare.dim) want = want == null ? 0.15 : (want < 0.15 ? want : 0.15);
     if (want == _dim) return;
     _dim = want;
     setBrightness(want);

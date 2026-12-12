@@ -226,6 +226,19 @@ def test_dark_off_defaults_and_limits():
             Layout.model_validate(d)
 
 
+def test_battery_care_defaults_and_limits():
+    doc = dump(defaults.layout(REG, ME, "Laptop", Capabilities()))
+    assert doc["shared"]["phone"]["battery"] == {
+        "heat": True, "warnC": 40, "offC": 45, "reminder": False, "unplugAt": 80, "plugAt": 50}
+    bad_sets = ({"warnC": 29}, {"warnC": 51}, {"offC": 61}, {"offC": 40}, {"unplugAt": 49}, {"plugAt": 4},
+                {"plugAt": 80, "unplugAt": 80}, {"evil": 1})
+    for bad in bad_sets:
+        d = copy.deepcopy(doc)
+        d["shared"]["phone"]["battery"].update(bad)
+        with pytest.raises(Exception):
+            Layout.model_validate(d)
+
+
 def test_agent_answers_with_its_newer_section(tmp_path):
     s = fresh(tmp_path)
     shared = copy.deepcopy(s.doc["shared"])

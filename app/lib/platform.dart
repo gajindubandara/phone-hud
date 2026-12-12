@@ -22,11 +22,19 @@ Future<void> setMulticast(bool on) => _channel.invokeMethod<void>('multicast', o
 /// The name the computer lists this phone under ("HUAWEI Y6 Prime 2018").
 Future<String> deviceName() async => (await _channel.invokeMethod<String>('deviceName')) ?? 'Phone';
 
-/// The phone's battery: (percent 0–100 or -1, charging).
-Future<(int, bool)> battery() async {
+/// The phone's battery: (percent 0–100 or -1, charging, temperature in °C or null).
+Future<(int, bool, double?)> battery() async {
   final m = await _channel.invokeMapMethod<String, Object?>('battery');
-  return ((m?['percent'] as int?) ?? -1, m?['charging'] == true);
+  return ((m?['percent'] as int?) ?? -1, m?['charging'] == true, (m?['temp'] as num?)?.toDouble());
 }
+
+/// Screen off by hand (double tap on Home): no countdown; the light brings it back once the room has been dark.
+/// False without the lock-the-screen permission.
+Future<bool> sleepNow(double level) async => (await _channel.invokeMethod<bool>('sleepNow', level)) ?? false;
+
+/// Too hot (data/battery_care.dart): turn the screen off and wake it when the battery is at or below [resumeC]. False
+/// without the lock-the-screen permission.
+Future<bool> heatOff(double resumeC) async => (await _channel.invokeMethod<bool>('heatOff', resumeC)) ?? false;
 
 // Screen off in the dark (DarkOff.kt, data/dark_off.dart).
 

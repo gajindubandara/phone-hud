@@ -41,8 +41,10 @@ class MainActivity : FlutterActivity(), SensorEventListener {
     private var lastLux = -1f
     private var lastLuxAt = 0L
 
-    // Over the lock screen only right after a light wake: cleared whenever the screen goes off, so a screen turned
-    // on by hand shows the lock screen. (Not in onStop: this Huawei reports the stop late, after the wake-up.)
+    // HUD shows over the lock screen when the phone has no secure lock (a swipe-only lock hides nothing, and the
+    // clock should be there after any wake-up: the power button, Huawei's double tap, the light). With a PIN,
+    // pattern or password it is over the lock screen only right after a light wake: cleared whenever the screen goes
+    // off. (Not in onStop: this Huawei reports the stop late, after the wake-up.)
     private val screenOff = object : BroadcastReceiver() {
         override fun onReceive(c: Context, i: Intent) = overLockScreen(false)
     }
@@ -59,6 +61,7 @@ class MainActivity : FlutterActivity(), SensorEventListener {
         // Only while this window is visible; Android drops it when HUD leaves the screen.
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         registerReceiver(screenOff, IntentFilter(Intent.ACTION_SCREEN_OFF))
+        overLockScreen(false)
         lightWake(intent)
     }
 
@@ -97,13 +100,17 @@ class MainActivity : FlutterActivity(), SensorEventListener {
     }
 
     @Suppress("DEPRECATION")
-    private fun overLockScreen(on: Boolean) {
+    private fun overLockScreen(turnOn: Boolean) {
+        val secure = (getSystemService(Context.KEYGUARD_SERVICE) as android.app.KeyguardManager).isDeviceSecure
+        val show = turnOn || !secure
         if (Build.VERSION.SDK_INT >= 27) {
-            setShowWhenLocked(on)
-            setTurnScreenOn(on)
+            setShowWhenLocked(show)
+            setTurnScreenOn(turnOn)
         } else {
-            val f = WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED or WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON
-            if (on) window.addFlags(f) else window.clearFlags(f)
+            val a = WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED
+            val b = WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON
+            if (show) window.addFlags(a) else window.clearFlags(a)
+            if (turnOn) window.addFlags(b) else window.clearFlags(b)
         }
     }
 
@@ -153,6 +160,8 @@ class MainActivity : FlutterActivity(), SensorEventListener {
                     result.success(null)
                 }
                 "screenOff" -> result.success(DarkOff.sleep(this, ((call.arguments as? Double) ?: 15.0).toFloat()))
+                "sleepNow" -> result.success(DarkOff.sleepNow(this, ((call.arguments as? Double) ?: 15.0).toFloat()))
+                "heatOff" -> result.success(DarkOff.sleepHot(this, ((call.arguments as? Double) ?: 38.0).toFloat()))
                 "filesDir" -> result.success(filesDir.absolutePath)
                 // A checked update (app_update.dart): Android's own install screen, which installs it only if it is
                 // signed with HUD's key. HUD may first need "Install unknown apps", which the user allows in Settings.
@@ -179,6 +188,8 @@ class MainActivity : FlutterActivity(), SensorEventListener {
                     result.success(mapOf(
                         "percent" to if (level < 0 || scale <= 0) -1 else level * 100 / scale,
                         "charging" to (plugged != 0), // on the charger (also when full)
+                        "temp" to (i?.getIntExtra(BatteryManager.EXTRA_TEMPERATURE, Int.MIN_VALUE)
+                            ?.takeIf { it != Int.MIN_VALUE }?.let { it / 10.0 }),
                     ))
                 }
                 // Night dim: this window's brightness, 0.0–1.0, or a negative value for the system's own.

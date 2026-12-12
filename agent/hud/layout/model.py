@@ -14,7 +14,7 @@ import re
 from pathlib import Path
 from typing import Annotated, Any, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, StringConstraints
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_validator
 
 Id = Annotated[str, StringConstraints(pattern=r"^[A-Za-z0-9_-]{1,64}$")]
 Name = Annotated[str, StringConstraints(min_length=1, max_length=40)]
@@ -89,6 +89,25 @@ class DarkOff(_Strict):
     darkLux: int = Field(3, ge=1, le=200)  # below this the room is dark; above it the screen comes on again
 
 
+class BatteryCare(_Strict):
+    """The phone's heat guard and charge reminder (SCREENS-AND-WIDGETS §5): warn (dim) at `warnC`, screen off at `offC`
+    until it has cooled 2 degrees below `warnC`; optionally remind to unplug at `unplugAt` % and plug in at `plugAt` %."""
+    heat: bool = True
+    warnC: int = Field(40, ge=30, le=50)
+    offC: int = Field(45, ge=35, le=60)
+    reminder: bool = False
+    unplugAt: int = Field(80, ge=50, le=100)
+    plugAt: int = Field(50, ge=5, le=80)
+
+    @model_validator(mode="after")
+    def _ordered(self):
+        if self.offC <= self.warnC:
+            raise ValueError("offC must be above warnC")
+        if self.plugAt >= self.unplugAt:
+            raise ValueError("plugAt must be below unplugAt")
+        return self
+
+
 class PhoneOptions(_Strict):
     rotation: Literal["auto", "portrait", "landscape"] = "auto"
     homeAfterSeconds: int = Field(0, ge=0, le=3600)  # 0: off
@@ -97,6 +116,7 @@ class PhoneOptions(_Strict):
     # editor or on the phone; it travels with the shared section.
     theme: Literal["aurora", "sunset", "ocean"] = "aurora"
     darkOff: DarkOff = Field(default_factory=DarkOff)
+    battery: BatteryCare = Field(default_factory=BatteryCare)
 
 
 class SensorInfo(_Strict):

@@ -310,6 +310,18 @@ counts one byte) and restarted every time. 108 agent tests, 12 app tests.
   - [ ] Phone updated to 0.10.0 by hand (not connected at release time)
   - [ ] A real update from 0.10.0 to the next version, on the laptop and the phone
 
+## Phase 9b: Phone care (0.11.0, the user's wish 2026-12-12)
+
+- [x] **Battery care**: heat guard (dim at 40 °C, screen off at 45 °C, back at 38 °C), charge reminder in the top bar,
+      event log with a "While you were away" card; settings on the phone and in the editor; 129 agent tests, 23 app
+      tests
+  - [x] Checked on the Huawei (2026-12-12) with a faked battery temperature (`adb shell dumpsys battery set temp`):
+        dim at 41.5 °C, screen off at 46.5 °C, back within seconds at 36 °C, "While you were away" card on wake
+- [x] **Sleep the screen by hand** (built; needs checking on the phone): double tap on Home turns the screen off, moon button as a backup; every wake-up
+      (Huawei's double-tap-to-wake, power button, light) shows HUD over the lock screen; light screen-off kept as an
+      option with averaging, two levels and a "this is dark" button
+- [ ] Spike, later: `adb shell reboot -p` over USB as the last step of the heat guard
+
 ## Phase 10: Phone as speaker and mic (planned 2026-12-11)
 
 The user's wish: hear the computer on the phone and talk through its mic; choose speaker, mic or both. Plan and

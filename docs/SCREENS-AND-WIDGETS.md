@@ -111,6 +111,24 @@ while that machine is off; the change reaches it through the phone ([CONNECTION.
   user's choice: one level for both; a lamp-lit room reads only 1–5 lux on the Huawei, so 1 suits them) twice in a row (about 5 s apart: Android's shortest alarm gap), turns the screen on with HUD over the
   lock screen, back on Home (the clock) from wherever HUD was left. Set in the phone's settings (which show the
   light now) or in the editor's *Phone options*.
+- **Sleep by hand** (2026-12-12, 0.11.0): a **double tap on Home** (the first screen, nothing open on top) turns
+  the screen off with the same lock (`DarkOff.sleepNow`, `HudPage._sleepNow`); the first time Android asks for the
+  permission. No countdown. The light brings it back, but only after the room has been dark once (switching off in
+  a lit room does not wake it again at once); the power button and Huawei's *double tap to wake* (Settings › Smart
+  assistance › Motion control, on in the user's phone) work as always. Over the lock screen after every wake-up
+  when the phone has no secure lock (SECURITY §10). The dark card has *This is dark: use the light now*, which sets
+  `darkLux` to 1.5 × the reading + 1. No moon button: the portrait top bar is full.
+- **Battery care** (2026-12-12, 0.11.0; `shared.phone.battery`: `heat` on, `warnC` 30–50 default 40, `offC` 35–60 default
+  45 and above `warnC`, `reminder` off, `unplugAt` 50–100 default 80, `plugAt` 5–80 default 50 and below `unplugAt`;
+  `data/battery_care.dart`): the battery's temperature is read with the level once a minute while HUD is on screen.
+  At `warnC` the window brightness is capped at 15 % and the top bar's battery pill shows the temperature in red; at
+  `offC` the screen is turned off (the same device-admin lock as screen-off in the dark, `DarkOff.sleepHot`), and while
+  off an alarm reads the battery every 30 s and wakes the screen at `warnC` − 2 °C. If someone wakes it earlier while
+  still hot, it locks again after 2 minutes. The reminder shows "Unplug" (charging at `unplugAt` % or more) or
+  "Plug in" (not charging at `plugAt` % or less) in the pill; HUD can only remind, Android lets no app stop the
+  charger. Each warning and shut-off is saved (last 20, `battery_events.json` in the app folder); the next time HUD
+  comes on screen a "While you were away" card lists the new ones, and Settings › Battery care keeps the list. Set in
+  the phone's settings or the editor's *Phone options*.
 - Clock: the colon has room on both sides and uses Inter's raised colon; the seconds are 0.14 of the digits' size.
 - One screen is **home**: the phone returns to it after a set time without touches (optional).
 
@@ -167,6 +185,7 @@ Stored at `%APPDATA%\HUD\layout.json` on each computer and in the phone app's fo
     "phone": {
       "theme": "aurora",
       "darkOff": { "enabled": false, "minutes": 5, "darkLux": 3 },
+      "battery": { "heat": true, "warnC": 40, "offC": 45, "reminder": false, "unplugAt": 80, "plugAt": 50 },
       "rotation": "auto",
       "homeAfterSeconds": 120,
       "nightDim": { "from": "23:00", "to": "07:00", "brightness": 10 }

@@ -8,10 +8,12 @@ import android.content.BroadcastReceiver
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
 import android.hardware.Sensor
 import android.hardware.SensorEvent
 import android.hardware.SensorEventListener
 import android.hardware.SensorManager
+import android.os.BatteryManager
 import android.os.Handler
 import android.os.Looper
 import android.os.PowerManager
@@ -35,6 +37,7 @@ object DarkOff {
     private const val PREFS = "dark-off"
     private const val CHECK_MS = 5_000L // between readings while dark (15 s felt slow: about 20 s to wake)
     private const val CONFIRM_MS = 1_000L // a second reading after a bright one (Android makes it about 5 s)
+    private const val HEAT_CHECK_MS = 30_000L // between battery readings while the screen is off for heat
     private const val LISTEN_MS = 500L // the sensor first repeats its last value; the brightest in this time counts
     const val EXTRA_WAKE = "dev.hud.hud.LIGHT_WAKE"
 
@@ -53,10 +56,40 @@ object DarkOff {
     fun sleep(ctx: Context, wakeLux: Float): Boolean {
         if (!adminActive(ctx)) return false
         ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
-            .putFloat("wakeLux", wakeLux).putBoolean("on", true).putInt("bright", 0).apply()
+            .putFloat("wakeLux", wakeLux).putBoolean("on", true).putInt("bright", 0).putString("mode", "light").apply()
         schedule(ctx, CHECK_MS)
         (ctx.getSystemService(Context.DEVICE_POLICY_SERVICE) as DevicePolicyManager).lockNow()
         return true
+    }
+
+    /** Turned off by hand (double tap): no countdown. The light brings the screen back, but only after the room has
+     *  been dark once, so switching off in a lit room does not wake it again at once. A touch, the power button or
+     *  Huawei's double-tap-to-wake work as always. */
+    fun sleepNow(ctx: Context, wakeLux: Float): Boolean {
+        if (!adminActive(ctx)) return false
+        ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+            .putFloat("wakeLux", wakeLux).putBoolean("on", true).putInt("bright", 0)
+            .putString("mode", "manual").putBoolean("seenDark", false).apply()
+        schedule(ctx, CHECK_MS)
+        (ctx.getSystemService(Context.DEVICE_POLICY_SERVICE) as DevicePolicyManager).lockNow()
+        return true
+    }
+
+    /** Too hot (battery care): turn the screen off and wake it when the battery is at or below [resumeC]. */
+    fun sleepHot(ctx: Context, resumeC: Float): Boolean {
+        if (!adminActive(ctx)) return false
+        ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+            .putFloat("resumeC", resumeC).putBoolean("on", true).putString("mode", "heat").apply()
+        schedule(ctx, HEAT_CHECK_MS)
+        (ctx.getSystemService(Context.DEVICE_POLICY_SERVICE) as DevicePolicyManager).lockNow()
+        return true
+    }
+
+    /** The battery's temperature in °C from Android's last battery state (no receiver kept), or null. */
+    private fun batteryTemp(ctx: Context): Float? {
+        val i = ctx.registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED)) ?: return null
+        val t = i.getIntExtra(BatteryManager.EXTRA_TEMPERATURE, Int.MIN_VALUE)
+        return if (t == Int.MIN_VALUE) null else t / 10f
     }
 
     /** HUD is on screen again (by light or by hand): stop watching. */
@@ -86,9 +119,23 @@ object DarkOff {
             schedule(ctx, CHECK_MS)
             return done()
         }
+        if (p.getString("mode", "light") == "heat") { // off for heat: wait for the battery to cool
+            val t = batteryTemp(ctx)
+            Log.i(TAG, "heat check: ${t ?: "no reading"} °C (wake at ${p.getFloat("resumeC", 38f)} or below)")
+            if (t != null && t <= p.getFloat("resumeC", 38f)) {
+                p.edit().putBoolean("on", false).apply()
+                wakeUp(ctx)
+            } else {
+                schedule(ctx, HEAT_CHECK_MS)
+            }
+            return done()
+        }
         readLux(ctx) { lux ->
             val wake = p.getFloat("wakeLux", 15f)
-            val bright = if (lux != null && lux > wake) p.getInt("bright", 0) + 1 else 0
+            val manual = p.getString("mode", "light") == "manual"
+            if (manual && lux != null && lux <= wake) p.edit().putBoolean("seenDark", true).apply()
+            val armed = !manual || p.getBoolean("seenDark", false)
+            val bright = if (armed && lux != null && lux > wake) p.getInt("bright", 0) + 1 else 0
             Log.i(TAG, "dark check: ${lux ?: "no reading"} lux (wake above $wake)")
             p.edit().putInt("bright", bright).apply()
             if (bright >= 2) {

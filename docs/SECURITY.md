@@ -195,7 +195,11 @@ Limits: 5 wrong codes → pairing locked for 1 minute and the code is replaced; 
 - **Screen off in the dark** (2026-12-11): HUD asks to be a device admin with **one** power, "lock the screen"
   (`res/xml/device_admin.xml`, `force-lock`), granted by the user in Android's own dialog and removable in the
   phone's security settings. After a light wake-up HUD shows **over the lock screen** (like an alarm clock) until it
-  leaves the screen; a screen turned on by hand shows the lock screen as always. So while HUD is shown after a
+  leaves the screen; a screen turned on by hand shows the lock screen as always. **Changed 2026-12-12 (0.11.0):**
+  when the phone has **no secure lock** (swipe only, `KeyguardManager.isDeviceSecure` false), HUD is over the lock
+  screen after *every* wake-up (power button, Huawei's double-tap-to-wake, light), because a swipe hides nothing. With
+  a PIN, pattern or password it stays as described here. The same lock-the-screen power serves the double tap on
+  Home and the heat guard (SCREENS-AND-WIDGETS §5); no new permission. So while HUD is shown after a
   light wake-up, someone at the desk can use HUD's controls (music, ending processes) without unlocking: the same as
   the phone's normal state (HUD keeps the screen on and unlocked). The light-check receiver is not exported.
 - Keys and fingerprints sealed with an Android Keystore key (`MainActivity.kt`); layout and weather caches in the

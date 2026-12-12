@@ -274,6 +274,7 @@ async function renderConfig() {
   const parts = [`${(p.theme || 'aurora').replace(/^./, (c) => c.toUpperCase())} theme`];
   if (p.nightDim.enabled) parts.push(`dim ${p.nightDim.from}–${p.nightDim.to}`);
   if (p.darkOff?.enabled) parts.push('off in the dark');
+  if (p.battery?.heat !== false) parts.push('heat guard');
   $('c-phone').textContent = parts.join(' · ');
   const [pair, games, dc] = await Promise.all([
     api('GET', '/api/editor/phones'), api('GET', '/api/editor/games'), api('GET', '/api/editor/discord'),
@@ -833,6 +834,8 @@ function applyTheme() {
   root.setProperty('--accent', t.accent);
 }
 
+const BATTERY_DEFAULT = { heat: true, warnC: 40, offC: 45, reminder: false, unplugAt: 80, plugAt: 50 };
+
 function openPhone() {
   const p = S.doc.shared.phone;
   $('p-theme').value = p.theme || 'aurora';
@@ -847,6 +850,13 @@ function openPhone() {
   $('p-doff').checked = off.enabled;
   $('p-doff-min').value = off.minutes;
   $('p-doff-lux').value = off.darkLux;
+  const bat = p.battery || BATTERY_DEFAULT;
+  $('p-heat').checked = bat.heat;
+  $('p-warn').value = bat.warnC;
+  $('p-hotoff').value = bat.offC;
+  $('p-rem').checked = bat.reminder;
+  $('p-unplug').value = bat.unplugAt;
+  $('p-plug').value = bat.plugAt;
   $('dlg-phone').showModal();
 }
 
@@ -868,6 +878,14 @@ function phoneChanged() {
     const mins = Math.round(Number($('p-doff-min').value)), lux = Math.round(Number($('p-doff-lux').value));
     if (Number.isFinite(mins) && mins >= 1 && mins <= 60) p.darkOff.minutes = mins;
     if (Number.isFinite(lux) && lux >= 1 && lux <= 200) p.darkOff.darkLux = lux;
+    const b = (p.battery = p.battery || { ...BATTERY_DEFAULT });
+    b.heat = $('p-heat').checked;
+    b.reminder = $('p-rem').checked;
+    // Only a consistent set is kept (warn below off, plug-in below unplug); otherwise the old numbers stay.
+    const warn = Math.round(Number($('p-warn').value)), hot = Math.round(Number($('p-hotoff').value));
+    if (warn >= 30 && warn <= 50 && hot >= 35 && hot <= 60 && warn < hot) { b.warnC = warn; b.offC = hot; }
+    const unp = Math.round(Number($('p-unplug').value)), plg = Math.round(Number($('p-plug').value));
+    if (unp >= 50 && unp <= 100 && plg >= 5 && plg <= 80 && plg < unp) { b.unplugAt = unp; b.plugAt = plg; }
   }, { redraw: false });
   applyTheme();
 }
@@ -1171,7 +1189,7 @@ function wire() {
   $('dc-forget').addEventListener('click', forgetDiscord);
   $('g-add-btn').addEventListener('click', addGame);
   $('g-add').addEventListener('keydown', (e) => { if (e.key === 'Enter') addGame(); });
-  for (const id of ['p-theme', 'p-rotation', 'p-home', 'p-dim', 'p-from', 'p-to', 'p-bright', 'p-doff', 'p-doff-min', 'p-doff-lux']) $(id).addEventListener('change', phoneChanged);
+  for (const id of ['p-theme', 'p-rotation', 'p-home', 'p-dim', 'p-from', 'p-to', 'p-bright', 'p-doff', 'p-doff-min', 'p-doff-lux', 'p-heat', 'p-warn', 'p-hotoff', 'p-rem', 'p-unplug', 'p-plug']) $(id).addEventListener('change', phoneChanged);
   $('p-bright').addEventListener('input', () => { $('p-bright-v').textContent = $('p-bright').value; });
   $('open-diag').addEventListener('click', openDiag);
   $('open-pair').addEventListener('click', () => openPair());
