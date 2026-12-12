@@ -106,8 +106,8 @@ cd app; flutter test                            # app tests
 
 ## Status
 
-Version 0.9: in daily use on one laptop and phone; the desktop (NVIDIA) and a 1.0 release are next. Planned
-later:
+Version 1.0: in daily use with a laptop, a desktop PC (NVIDIA) and an old Huawei phone; updates arrive through the
+apps. Planned later:
 - the phone as the computer's speaker and mic ([plan](docs/AUDIO.md));
 - your own screen layouts again.
 

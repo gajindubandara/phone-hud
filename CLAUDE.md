@@ -13,6 +13,8 @@ data (clock, weather, music, processes, resources) from whichever computer is se
 
 ## Status
 
+**Version 1.0.0 released (2026-12-12):** desktop installed and paired; final budget check passed on both computers and the phone (ROADMAP phase 8; fix: rare jobs in `pool.once` threads that end). Open: FPS on the desktop through RivaTuner alone, a real night for screen-off in the dark, real heat. Next: phase 10 or the backlog, only when the user asks.
+
 **Phone care (0.11.0, 2026-12-12):** battery heat guard (dim 40 °C, screen off 45 °C, back 38 °C) with charge reminder and a "While you were away" log, double tap on Home turns the screen off, HUD over the lock screen after any wake-up when the phone has no secure lock, "This is dark" button (ROADMAP phase 9b). Heat guard tested on the Huawei with a faked temperature; real heat untested.
 
 **Update checks built (2026-12-12), version 0.10.2 released** (0.10.1: battery colours, portrait top bar fits; 0.10.2: charger shown at once; first release meant to arrive through the in-app update): both apps check the latest GitHub release daily and offer it (agent `updates.py`, Ed25519-signed `latest.json`, release key in `%USERPROFILE%\.hud-signing`; phone `data/app_update.dart`). Release steps: SETUP §7.
@@ -103,7 +105,7 @@ project that does the same kind of thing in C# and Kotlin/JavaScript. Use it to 
 | Item | State |
 |---|---|
 | Laptop (development machine) | Windows 11 (build 26300), Intel GPU |
-| Desktop PC | Windows, NVIDIA GPU; HUD not installed there yet |
+| Desktop PC | Windows, NVIDIA GPU; HUD installed and paired (2026-12-12) |
 | Phone | Huawei Y6 Prime 2018, Android 8.0 / EMUI 8, 720 × 1440 IPS LCD |
 | Python | 3.13 installed (`python`, `py -3.13`) |
 | Git | installed |

@@ -408,7 +408,7 @@ def create_app(settings: Settings, hub: Hub | None = None, store=None, auth: Aut
         if avatar_slots is None:
             avatar_slots = asyncio.Semaphore(2)
         async with avatar_slots:  # its own threads: a slow download must not hold the pool
-            data = await asyncio.to_thread(discord.avatar, uid, h)
+            data = await pool.once(discord.avatar, uid, h)
         if data is None:
             raise HTTPException(404, "no such picture")
         return Response(data, media_type="image/png", headers={"Cache-Control": "private, max-age=86400"})

@@ -229,22 +229,20 @@ def create_editor_app(phone_app, port: int = EDITOR_PORT, token: str | None = No
         return JSONResponse(update_state())
 
     async def update_check(request: Request) -> Response:
-        import asyncio
-
         from .updates import UPDATES
 
-        await asyncio.to_thread(UPDATES.check)
+        await pool.once(UPDATES.check)
         return JSONResponse(update_state())
 
     async def update_install(request: Request) -> Response:
         """Download, check and run the installer (it restarts HUD); the page waits for the new version."""
-        import asyncio
+        import threading
 
         from .updates import UPDATES
 
         if not UPDATES.available:
             raise HTTPException(409, "no newer version")
-        asyncio.get_running_loop().run_in_executor(None, UPDATES.install)
+        threading.Thread(target=UPDATES.install, name="hud-job", daemon=True).start()
         return JSONResponse({**update_state(), "status": "downloading"})
 
     async def update_later(request: Request) -> Response:
@@ -293,8 +291,6 @@ def create_editor_app(phone_app, port: int = EDITOR_PORT, token: str | None = No
 
     async def discord_connect(request: Request) -> Response:
         """Ask Discord (a pop-up in the Discord app); waits up to 2 minutes for the answer."""
-        import asyncio
-
         from .providers import discord
 
         nonlocal connecting
@@ -305,7 +301,7 @@ def create_editor_app(phone_app, port: int = EDITOR_PORT, token: str | None = No
             raise HTTPException(409, "already asking Discord")
         connecting = True
         try:  # its own thread: the 2 pool threads are for quick calls
-            await asyncio.to_thread(discord.authorize, creds["clientId"], creds["secret"])
+            await pool.once(discord.authorize, creds["clientId"], creds["secret"])
         except discord.DiscordError as e:
             raise HTTPException(409, str(e)) from None
         finally:

@@ -129,6 +129,7 @@ def run(seconds: int, launcher: subprocess.Popen) -> int:
         "threads_max": max(thr),
         "kb_per_s": round((received[0] - b0) / elapsed / 1024, 2),
         "hud_threads": len(diag["agent"]["pythonThreads"]),
+        "hud_thread_names": diag["agent"]["pythonThreads"],
         "topics": {k: {"lastMs": v["lastMs"], "maxMs": v["maxMs"]} for k, v in diag["topics"].items()},
     }
     stop.set()

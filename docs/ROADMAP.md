@@ -202,7 +202,7 @@ and editor requests from another device or with a foreign `Host` are refused.
 
 - [x] `hud.spec`, `build-agent.ps1`, `install-agent.ps1` (+ `uninstall-agent.ps1`); `HUD.exe` tested on the laptop;
   the zip's `install-agent.ps1` run there (installed, rules added, Startup shortcut, phone connected over USB)
-- [ ] Check Smart App Control on the desktop (off or Evaluation); install the zip there and pair
+- [x] HUD installed on the desktop and paired with the phone (2026-12-12, the user: it works; installer, not the zip)
 - [x] Machine switcher with both machines; selection rules (CONNECTION §4)
 - [x] Layout sync through the phone (CONNECTION §6)
 - [x] `usb.py` with the bundled `adb`; plugging in selects that machine
@@ -243,7 +243,7 @@ Left for the desktop: Smart App Control, `install-agent.ps1`, pairing, the real 
 - [x] Pinned versions with hashes; `pip-audit` clean; `pubspec.lock` committed
 - [x] Release APK signed with an own key (`%USERPROFILE%\.hud-signing`, SETUP §5; certificate `CN=HUD`, SHA-256 `fc44d505…1d7e`). Switching means reinstalling and re-pairing once
 - [x] Manual security checklist (SECURITY §11)
-- [ ] Final budget check on both computers and the phone (PERFORMANCE §4); results written here
+- [x] Final budget check on both computers and the phone (PERFORMANCE §4); results written here (2026-12-12; one fix: `pool.once`)
 
 **Results so far (2026-12-11, laptop):**
 
@@ -259,7 +259,12 @@ Left for the desktop: Smart App Control, `install-agent.ps1`, pairing, the real 
 | "update HUD" | ✓ app 0.8.0 with HUD 0.1.0 → "my-laptop · USB · update HUD", amber dot; HUD updated to 0.8.0 (no admin prompt) → warning gone |
 | Security checks from another device (the phone's `curl` over Wi-Fi) | ✓ `/api/processes` without a key and with a wrong key → 401; editor port → no answer; `HUD.exe` on the Public network → no answer (a development agent with the old `python.exe` rule answered `/api/info` only) |
 | Phone | release APK 15.8 MB; 70 MB PSS on Home (phase 6: 84 MB) |
-| Versions | agent and app now 0.8.0 (1.0.0 when version 1 is finished) |
+| Versions | agent and app now 0.8.0 (1.0.0 when version 1 is finished); **1.0.0 released 2026-12-12** |
+| Desktop, idle (2026-12-12, HUD 0.11.0, no phone stream) | CPU 0 %, 62.8 MB working set (target ≤ 60, ceiling 120), 44.4 MB private, 11 threads (≤ 16) ✓ within the ceiling |
+| Desktop, phone on Home (2026-12-12) | CPU 0 %, 80.9 MB working set (target ≤ 80, ceiling 120), 51 MB private, 15 threads (≤ 16) ✓; topics media, volume, game, discord running, each under 2.2 ms a sample, no errors |
+| Desktop, phone on Processes (2026-12-12) | CPU 0 %, 83.2 MB working set (≤ 90), 54.8 MB private, 11 threads ✓; processes 2.6 ms a sample, temperatures once 255 ms (the first reading), then ~0 |
+| Laptop bench, every topic (2026-12-12) | HUD.exe 0.11.0: CPU 0.20 %, 88 MB, 12 threads, 2.8 KB/s, but **5 HUD threads** (an idle `asyncio_0` left by the update check) → FAIL. Fixed with `pool.once` (rare jobs in a thread that ends with them): CPU 0.19 % (peak 0.47 %), 86.4 MB (≤ 90), 55.8 MB private, 12 threads, 4 HUD's own, 2.8 KB/s ✓ PASS |
+| Phone, Home (2026-12-12, app 0.11.0, release build) | 96.5 MB PSS (≤ 120), 0 % CPU in `top` while the clock runs, APK 16.4 MB (≤ 18) ✓ |
 | Bench after the redesign, `HUD.exe`, music playing | ✗ threads 20 (limit 16), everything else in budget (0.21 % CPU, 89 MB). HUD's own threads still 4: Windows thread-pool threads, most likely from album-picture reads. Re-reads now stop once the cover arrives → ✓ PASS: 0.14 % CPU (0.51 % peak), 86 MB, 56 MB private, 12 threads, 3.2 KB/s. The running HUD with the phone on Home: 7–9 threads, 85 MB |
 | Phone after the redesign (profile build) | Home idle: about 1 frame/s, raster 7.5 ms ✓. Swiping: raster p50 9–11 ms, p90 13–18 ms, 3–16 frames per 5 s over 16.7 ms (before: p50 5–9, p90 8–16, 2–11): about 55–60 fps, heavier than before but above the 45 fps ceiling. Processes while scrolling: like swiping. Resources: about 3 updates/s at raster 16–20 ms each (four charts and the cores; not visible as the screen is still). Memory: release 93–98 MB PSS, profile 116 MB (budget 120) ✓ |
 | Firewall | ✗ → fixed: Windows' "Allow access?" prompt had added rules opening `HUD.exe` and its `adb.exe` on **Public** networks. The install script now removes them, blocks `HUD.exe` on Public/Domain and HUD's `adb` everywhere (SECURITY §9); laptop re-installed, only HUD's 4 rules left |
@@ -307,8 +312,8 @@ counts one byte) and restarted every time. 108 agent tests, 12 app tests.
   - [x] Phone `data/app_update.dart`: top-bar Update pill, dialog, Settings row; APK checked, Android's install
         screen (`REQUEST_INSTALL_PACKAGES`, FileProvider); 16 app tests
   - [x] First signed release v0.10.0 published (2026-12-12); laptop updated by hand, its check reads the release
-  - [ ] Phone updated to 0.10.0 by hand (not connected at release time)
-  - [ ] A real update from 0.10.0 to the next version, on the laptop and the phone
+  - [x] Phone updated to 0.10.0 by hand (2026-12-12, over USB)
+  - [x] A real update through the app on the laptop and the phone (2026-12-12, the user: done)
 
 ## Phase 9b: Phone care (0.11.0, the user's wish 2026-12-12)
 

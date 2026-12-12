@@ -201,7 +201,9 @@ async def daily(get_settings: Callable[[], settings.Settings]) -> None:
     await asyncio.sleep(FIRST_AFTER_S)
     while True:
         if get_settings().updates and time.time() - UPDATES.checked > EVERY_S - 60:
-            await asyncio.to_thread(UPDATES.check)
+            from . import pool
+
+            await pool.once(UPDATES.check)
         await asyncio.sleep(3600)
 
 
