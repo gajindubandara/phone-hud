@@ -13,7 +13,7 @@ data (clock, weather, music, processes, resources) from whichever computer is se
 
 ## Status
 
-**Version 1.0.0 released (2026-12-12):** desktop installed and paired; final budget check passed on both computers and the phone (ROADMAP phase 8; fix: rare jobs in `pool.once` threads that end). Open: FPS on the desktop through RivaTuner alone, a real night for screen-off in the dark, real heat. Next: phase 10 or the backlog, only when the user asks.
+**Version 1.0.0 released (2026-12-12), installed on the laptop, the desktop and the phone through the in-app update:** desktop installed and paired; final budget check passed on both computers and the phone (ROADMAP phase 8; fix: rare jobs in `pool.once` threads that end). Open: FPS on the desktop through RivaTuner alone, a real night for screen-off in the dark, real heat. Next: phase 10 or the backlog, only when the user asks.
 
 **Phone care (0.11.0, 2026-12-12):** battery heat guard (dim 40 °C, screen off 45 °C, back 38 °C) with charge reminder and a "While you were away" log, double tap on Home turns the screen off, HUD over the lock screen after any wake-up when the phone has no secure lock, "This is dark" button (ROADMAP phase 9b). Heat guard tested on the Huawei with a faked temperature; real heat untested.
 
